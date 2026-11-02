@@ -1,0 +1,78 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+/// Lỗi khi gọi máy chủ. [message] đọc được ngay cho người dùng.
+class ApiException implements Exception {
+  const ApiException(this.message, {this.code = '', this.status = 0, this.field, this.offline = false});
+
+  final String message;
+  final String code;
+  final int status;
+
+  /// Ô nhập bị sai, nếu máy chủ chỉ ra được.
+  final String? field;
+
+  /// Không tới được máy chủ (mất mạng, máy chủ tắt, chờ quá lâu).
+  final bool offline;
+
+  @override
+  String toString() => 'ApiException($status $code: $message)';
+}
+
+/// Gọi máy chủ. Thành công trả về phần `data`, còn lại ném [ApiException].
+class ApiClient {
+  ApiClient({http.Client? client, this.baseUrl = defaultBaseUrl, this.timeout = const Duration(seconds: 10)}) : _http = client ?? http.Client();
+
+  /// 10.0.2.2 là địa chỉ của máy tính khi nhìn từ máy ảo Android.
+  /// Đổi lúc đóng gói: flutter build apk --dart-define=API_URL=https://...
+  static const defaultBaseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000');
+
+  final http.Client _http;
+  final String baseUrl;
+  final Duration timeout;
+
+  Future<Object?> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
+  Future<Object?> post(String path, [Object? body]) => _send('POST', path, body: body);
+  Future<Object?> put(String path, [Object? body]) => _send('PUT', path, body: body);
+  Future<Object?> delete(String path) => _send('DELETE', path);
+
+  Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body}) async {
+    final request = http.Request(method, Uri.parse('$baseUrl$path').replace(queryParameters: query));
+    if (body != null) {
+      request.headers['content-type'] = 'application/json; charset=utf-8';
+      request.body = jsonEncode(body);
+    }
+    final http.Response response;
+    try {
+      response = await _http.send(request).then(http.Response.fromStream).timeout(timeout);
+    } on TimeoutException {
+      throw const ApiException('Máy chủ trả lời quá lâu. Bạn kiểm tra mạng rồi thử lại nhé.', offline: true);
+    } on Exception {
+      // SocketException, ClientException, lỗi TLS: đều là không tới được máy chủ.
+      throw const ApiException('Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.', offline: true);
+    }
+    return _read(response);
+  }
+
+  Object? _read(http.Response response) {
+    Object? json;
+    try {
+      json = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      json = null; // ví dụ trang lỗi HTML của nơi đặt máy chủ
+    }
+    final status = response.statusCode;
+    if (json is Map && status >= 200 && status < 300) return json['data'];
+    final error = json is Map && json['error'] is Map ? json['error'] as Map : const {};
+    throw ApiException(
+      error['message']?.toString() ?? 'Máy chủ gặp lỗi, bạn thử lại sau nhé.',
+      code: error['code']?.toString() ?? '',
+      status: status,
+      field: error['field']?.toString(),
+    );
+  }
+
+  void close() => _http.close();
+}

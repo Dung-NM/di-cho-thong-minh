@@ -1,0 +1,16 @@
+import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const env = process.env;
+
+export const config = {
+  // Máy ảo Android gọi vào 127.0.0.1 của máy tính qua địa chỉ 10.0.2.2.
+  host: env.HOST || '127.0.0.1',
+  port: Number(env.PORT) || 3000,
+  databaseUrl: env.DATABASE_URL || '',
+  // "memory://" dùng cho kiểm thử: dữ liệu mất khi tắt.
+  dataDir: env.DATA_DIR || path.join(root, 'data', 'pgdata'),
+  timezone: 'Asia/Ho_Chi_Minh',
+};

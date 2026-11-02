@@ -1,0 +1,20 @@
+// mỗi phong cách chỉ đổi màu, chữ, bo góc, đổ bóng và viền trang trí; bố cục dùng chung
+const f = (...x) => 'https://fonts.googleapis.com/css2?' + x.map((n) => 'family=' + n).join('&') + '&display=swap';
+const scallop = (cols, w = 26, h = 13) => { const n = Math.ceil(390 / w); return `<svg aria-hidden="true" width="390" height="${h}" viewBox="0 0 390 ${h}" style="position: absolute; left: 0; bottom: -${h - 1}px; z-index: 1; display: block">${cols.map((c, j) => `<path fill="${c}" d="${Array.from({ length: n }, (_, i) => i % cols.length === j ? `M${i * w} 0h${w}a${w / 2} ${h} 0 0 1 ${-w} 0z` : '').join('')}"></path>`).join('')}</svg>`; };
+const rim = (c, d = c) => `<svg aria-hidden="true" width="390" height="12" viewBox="0 0 390 12" style="position: absolute; left: 0; bottom: 0; display: block"><path fill="${c}" d="M0 11h390v1H0zM0 0h390v1H0z${Array.from({ length: 20 }, (_, i) => { const x = i * 20 + 5; return `M${x} 6q5-5 10 0q-5 5-10 0z`; }).join('')}"></path><path fill="${d}" d="${Array.from({ length: 20 }, (_, i) => `M${i * 20 + 18} 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0z`).join('')}"></path></svg>`;
+const themes = {
+  sapcho: { name: 'Sạp chợ', font: f('Baloo+2:wght@600;700', 'Be+Vietnam+Pro:wght@400;500;600;700'), head: "'Baloo 2', 'Be Vietnam Pro', sans-serif", hs: 1.12, body: "'Be Vietnam Pro', 'Segoe UI', Roboto, sans-serif",
+    hbg: '#0B6B3A', hfg: '#FFFFFF', hsub: '#D3EBDB', deco: scallop(['#0B6B3A', '#FFC93C']), decoPad: 14, track: '#2B8354', bar: '#FFC93C', login: ['#0B6B3A', '#FFC93C'],
+    btnR: 26, panel: 'border: 0; box-shadow: 0 1px 2px rgba(16,64,38,.08), 0 8px 20px rgba(16,64,38,.07)', panelR: 20, tile: 'none', navBg: '#FFFFFF',
+    map: { '#14613A': '#0B6B3A', '#F3F6F2': '#EFF7EC', '#DDEDE2': '#FFE39A', '#0F4D2E': '#3D2C00', '#EEF6F0': '#FFF8E0', '#E1E8E2': '#E2EDDF', '#17211B': '#12291C', '#55625A': '#4C6355', '#E3EAE4': '#DCEBD8', '#B9C5BC': '#B3C9B6', '#C9D3CB': '#C4D8C5', '#CFE3D5': '#FFC93C' } },
+  traichin: { name: 'Trái chín', font: f('Lexend:wght@400;500;600;700'), head: "'Lexend', sans-serif", hs: 1, body: "'Lexend', 'Segoe UI', Roboto, sans-serif",
+    hbg: '#FFC633', hfg: '#3B1A08', hsub: '#5E3310', deco: '', round: 28, decoPad: 8, track: '#E9A800', bar: '#C4321A', login: ['#C4321A', '#FFC633'],
+    btnR: 26, panel: 'border: 0; box-shadow: 0 2px 10px rgba(122,62,0,.08)', panelR: 22, tile: 'circle', navBg: '#FFFFFF',
+    map: { '#14613A': '#C4321A', '#F3F6F2': '#FFF6DB', '#DDEDE2': '#FFE0D6', '#0F4D2E': '#8A1E0B', '#EEF6F0': '#FFF1EB', '#E1E8E2': '#F6EACB', '#17211B': '#33180A', '#55625A': '#74543F', '#E3EAE4': '#F9E8B8', '#B9C5BC': '#DDC9A3', '#C9D3CB': '#E8D7B2', '#E6EBE7': '#F7EBCB', '#3F4B44': '#5E4126', '#DCE3DD': '#EFE2C4', '#4B5850': '#5E4B33', '#7C8A81': '#9C7F5E', '#6B786F': '#8F6F50', '#2F3A33': '#3B2414', '#A9E0BE': '#FFC633', '#CFE3D5': '#FFC633', '#D5DED7': '#F5DFA6', '#9E1C1C': '#8E1230' } },
+  mengom: { name: 'Men gốm', ws: 'word-spacing: 0.12em; ', font: f('Plus+Jakarta+Sans:wght@400;500;600;700;800'), head: "'Plus Jakarta Sans', sans-serif", hs: 1.02, body: "'Plus Jakarta Sans', 'Segoe UI', Roboto, sans-serif",
+    hbg: '#FFFFFF', hfg: '#173A94', hsub: '#4A5F91', deco: rim('#2E56B8'), decoPad: 20, track: '#DCE6FA', bar: '#2450B5', login: ['#2450B5', '#FFFFFF'],
+    btnR: 14, panel: 'border: 1px solid #D5E0F5', panelR: 18, tile: 'soft', navBg: '#FFFFFF',
+    map: { '#14613A': '#2450B5', '#F3F6F2': '#EDF3FD', '#DDEDE2': '#D9E5FC', '#0F4D2E': '#173A94', '#EEF6F0': '#F1F6FF', '#E1E8E2': '#DEE7F7', '#17211B': '#14213F', '#55625A': '#50607F', '#E3EAE4': '#DCE6F8', '#B9C5BC': '#B4C4E2', '#C9D3CB': '#C6D3EC', '#E6EBE7': '#E3EAF7', '#3F4B44': '#3A4968', '#DCE3DD': '#DBE3F1', '#4B5850': '#46536F', '#7C8A81': '#7587AB', '#6B786F': '#64759A', '#2F3A33': '#26345A', '#A9E0BE': '#A9C6FF', '#CFE3D5': '#FFFFFF', '#D5DED7': '#C9D8F3' } },
+};
+themes.chot = { ...themes.mengom, name: 'Men gốm, màu sạp chợ', hfg: '#0B6B3A', hsub: '#4C6355', deco: rim('#0B6B3A', '#F2B200'), track: '#DCEBD8', bar: '#0B6B3A', login: ['#0B6B3A', '#FFC93C'], panel: 'border: 1px solid #D3E4D0', map: { ...themes.sapcho.map } };
+export default themes;
