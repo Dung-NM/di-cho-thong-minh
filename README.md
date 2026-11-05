@@ -21,6 +21,9 @@ flutter run          # máy ảo tự gọi tới máy chủ qua 10.0.2.2
 
 Chạy trên điện thoại thật cắm cáp: `adb reverse tcp:3000 tcp:3000` rồi `flutter run --dart-define=API_URL=http://127.0.0.1:3000`.
 
+Chưa nối hộp thư: mã xác minh email và mã đặt lại mật khẩu in ở cửa sổ máy chủ. Đặt `NODE_ENV=production` thì
+không in mã nữa; trước khi đưa lên mạng phải nối hộp thư ở `backend/src/lib/mailer.js`.
+
 ## Kiểm thử
 
 ```

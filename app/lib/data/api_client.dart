@@ -33,13 +33,21 @@ class ApiClient {
   final String baseUrl;
   final Duration timeout;
 
+  /// Phiên đăng nhập hiện tại, gửi kèm mọi yêu cầu.
+  String? token;
+
+  /// Gọi khi máy chủ nói phiên hiện tại không còn hiệu lực.
+  void Function()? onSignedOut;
+
   Future<Object?> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
   Future<Object?> post(String path, [Object? body]) => _send('POST', path, body: body);
   Future<Object?> put(String path, [Object? body]) => _send('PUT', path, body: body);
   Future<Object?> delete(String path) => _send('DELETE', path);
 
   Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body}) async {
+    final sentToken = token;
     final request = http.Request(method, Uri.parse('$baseUrl$path').replace(queryParameters: query));
+    if (sentToken != null) request.headers['authorization'] = 'Bearer $sentToken';
     if (body != null) {
       request.headers['content-type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
@@ -53,7 +61,13 @@ class ApiClient {
       // SocketException, ClientException, lỗi TLS: đều là không tới được máy chủ.
       throw const ApiException('Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.', offline: true);
     }
-    return _read(response);
+    try {
+      return _read(response);
+    } on ApiException catch (e) {
+      // Câu trả lời muộn của phiên cũ không được đẩy phiên mới ra ngoài.
+      if (e.code == 'signed_out' && sentToken != null && sentToken == token) onSignedOut?.call();
+      rethrow;
+    }
   }
 
   Object? _read(http.Response response) {

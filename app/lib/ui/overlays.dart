@@ -35,12 +35,35 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
   ),
 );
 
+/// Hỏi lại trước khi làm việc khó lấy lại. Trả về true khi người dùng đồng ý.
+Future<bool> confirmSheet(BuildContext context, {required String title, required String message, required String confirm, required String cancel, bool danger = false}) async =>
+    await showAppSheet<bool>(
+      context,
+      title: title,
+      child: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(message, style: AppText.body),
+            const SizedBox(height: 16),
+            PrimaryButton(confirm, danger: danger, onPressed: () => Navigator.of(context).pop(true)),
+            const SizedBox(height: 8),
+            SecondaryButton(cancel, onPressed: () => Navigator.of(context).pop(false)),
+          ],
+        ),
+      ),
+    ) ??
+    false;
+
 /// Thời gian được hoàn tác, theo FR-07.
 const kUndoWindow = Duration(seconds: 10);
 
 /// Thông báo ngắn ở cuối màn hình. Có [onUndo] thì kèm nút hoàn tác trong 10 giây.
-void showToast(BuildContext context, String message, {VoidCallback? onUndo, String undoLabel = 'Hoàn tác'}) {
-  final messenger = ScaffoldMessenger.of(context)..removeCurrentSnackBar();
+void showToast(BuildContext context, String message, {VoidCallback? onUndo, String undoLabel = 'Hoàn tác'}) =>
+    showToastOn(ScaffoldMessenger.of(context), message, onUndo: onUndo, undoLabel: undoLabel);
+
+void showToastOn(ScaffoldMessengerState messenger, String message, {VoidCallback? onUndo, String undoLabel = 'Hoàn tác'}) {
+  messenger.removeCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
       content: Text(message, style: AppText.label.copyWith(color: AppColors.surface, fontWeight: FontWeight.w500)),

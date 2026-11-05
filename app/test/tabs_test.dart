@@ -1,8 +1,6 @@
-import 'package:di_cho_thong_minh/data/api_client.dart';
 import 'package:di_cho_thong_minh/features/meals_tab.dart';
 import 'package:di_cho_thong_minh/ui/buttons.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -19,7 +17,7 @@ void main() {
       ('Đi chợ', 'Chưa có danh sách nào', 'Tạo danh sách'),
       ('Tủ lạnh', 'Tủ chưa có gì', 'Cất đồ vào tủ'),
       ('Bữa ăn', 'Kế hoạch', 'Tạo danh sách mua'),
-      ('Gia đình', 'Chưa có thành viên nào', 'Mời thành viên'),
+      ('Gia đình', 'Nhà mình', 'Mời thành viên'),
     ]) {
       await openTab(tester, tab);
       expect(find.text(text), findsOneWidget);
@@ -42,20 +40,17 @@ void main() {
 
   testWidgets('máy chủ tắt thì báo lỗi, bật lại rồi bấm Thử lại là vào được', (tester) async {
     usePhone(tester);
-    var up = false;
-    await openApp(tester, api: ApiClient(client: MockClient((_) async => up ? jsonResponse({'data': {}}) : throw Exception('tắt'))));
-    for (final tab in tabs) {
-      await openTab(tester, tab);
-      expect(find.text('Chưa kết nối được'), findsOneWidget);
-      expect(find.text('Thử lại'), findsOneWidget);
-      await expectTouchTargets(tester);
-    }
-    up = true;
+    final server = FakeServer()..offline = true;
+    await openApp(tester, server: server);
+    expect(find.text('Chưa kết nối được'), findsOneWidget);
+    await expectTouchTargets(tester);
     await tester.tap(find.text('Thử lại'));
-    await tester.pump();
     await tester.pumpAndSettle();
-    expect(find.text('Chưa kết nối được'), findsNothing);
-    expect(find.text('Mời thành viên'), findsOneWidget);
+    expect(find.text('Chưa kết nối được'), findsOneWidget);
+    server.offline = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có danh sách nào'), findsOneWidget);
   });
 
   testWidgets('nút quay lại của Android đưa về tab đầu', (tester) async {
@@ -98,15 +93,15 @@ void main() {
   for (final (width, height) in [(320.0, 568.0), (360.0, 640.0), (412.0, 915.0), (844.0, 390.0)]) {
     for (final scale in [1.0, 1.3, 2.0]) {
       testWidgets('không tràn: ${width.toInt()}x${height.toInt()}, chữ x$scale', (tester) async {
-        for (final api in [onlineApi, offlineApi]) {
-          usePhone(tester, width: width, height: height, textScale: scale);
-          await tester.pumpWidget(const SizedBox());
-          await openApp(tester, api: api());
-          for (final tab in tabs) {
-            await openTab(tester, tab);
-            await expectTouchTargets(tester);
-            expect(tester.takeException(), isNull);
-          }
+        usePhone(tester, width: width, height: height, textScale: scale);
+        await openApp(tester, server: FakeServer()..offline = true);
+        await expectTouchTargets(tester);
+        await tester.pumpWidget(const SizedBox());
+        await openApp(tester);
+        for (final tab in tabs) {
+          await openTab(tester, tab);
+          await expectTouchTargets(tester);
+          expect(tester.takeException(), isNull);
         }
       });
     }

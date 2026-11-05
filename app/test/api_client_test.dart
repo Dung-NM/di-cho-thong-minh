@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:di_cho_thong_minh/data/api_client.dart';
-import 'package:di_cho_thong_minh/data/server_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -47,21 +47,30 @@ void main() {
   });
 
   test('mất mạng và chờ quá lâu đều là offline', () async {
-    await expectLater(offlineApi().get('/x'), apiError(offline: true, message: contains('Không kết nối được')));
+    await expectLater(ApiClient(client: MockClient((_) async => throw const SocketException('tắt'))).get('/x'), apiError(offline: true, message: contains('Không kết nối được')));
     final slow = ApiClient(client: MockClient((_) => Completer<http.Response>().future), timeout: const Duration(milliseconds: 20));
     await expectLater(slow.get('/x'), apiError(offline: true, message: contains('quá lâu')));
   });
 
-  test('bấm thử lại liên tiếp chỉ gọi máy chủ một lần', () async {
-    var calls = 0;
-    final status = ServerStatus(ApiClient(client: MockClient((_) async {
-      calls++;
-      return jsonResponse({'data': {}});
-    })));
-    await Future.wait([status.check(), status.check(), status.check()]);
-    expect(calls, 1);
-    expect(status.state, ServerState.ready);
-    await status.check();
-    expect(calls, 2);
+  test('gửi kèm phiên đăng nhập; chỉ báo hết phiên khi đúng phiên đang dùng bị từ chối', () async {
+    final sent = <String?>[];
+    var ended = 0;
+    late ApiClient api;
+    var swap = false;
+    api = ApiClient(
+      client: MockClient((r) async {
+        sent.add(r.headers['authorization']);
+        if (swap) api.token = 'moi'; // đăng nhập lại trong lúc yêu cầu cũ còn đang chạy
+        return errorResponse(401, 'signed_out', 'Bạn đăng nhập lại nhé');
+      }),
+    )..onSignedOut = () => ended++;
+    await expectLater(api.get('/me'), throwsA(isA<ApiException>()));
+    expect((sent.last, ended), (null, 0));
+    api.token = 'cu';
+    await expectLater(api.get('/me'), throwsA(isA<ApiException>()));
+    expect((sent.last, ended), ('Bearer cu', 1));
+    swap = true;
+    await expectLater(api.get('/me'), throwsA(isA<ApiException>()));
+    expect(ended, 1);
   });
 }

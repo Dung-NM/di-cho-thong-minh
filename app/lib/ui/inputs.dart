@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,7 +10,7 @@ OutlineInputBorder _border(double radius, Color color, [double width = 1]) =>
 
 /// Ô nhập có nhãn luôn hiện ở trên; lỗi hiện ngay dưới ô.
 class LabeledField extends StatelessWidget {
-  const LabeledField({super.key, required this.label, this.controller, this.hint, this.helper, this.error, this.obscure = false, this.keyboardType, this.textInputAction, this.onChanged, this.onSubmitted, this.trailing, this.autofillHints});
+  const LabeledField({super.key, required this.label, this.controller, this.hint, this.helper, this.error, this.obscure = false, this.keyboardType, this.textInputAction, this.onChanged, this.onSubmitted, this.trailing, this.autofillHints, this.inputFormatters, this.textCapitalization = TextCapitalization.none});
 
   final String label;
   final TextEditingController? controller;
@@ -23,14 +24,23 @@ class LabeledField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final Widget? trailing;
   final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextCapitalization textCapitalization;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Row(children: [Expanded(child: ExcludeSemantics(child: Text(label, style: AppText.label))), ?trailing]),
-      const SizedBox(height: 6),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 6), child: ExcludeSemantics(child: Text(label, style: AppText.label)))),
+          // Nút cao 48 cho dễ bấm; hạ xuống để chữ ngang hàng với nhãn. Chữ to thì nhãn đã cao, không hạ nữa kẻo đè ô nhập.
+          if (trailing != null)
+            Transform.translate(offset: Offset(0, (18 - MediaQuery.textScalerOf(context).scale(21) / 2).clamp(0, 8)), child: trailing),
+        ],
+      ),
       Semantics(
         label: label,
         child: TextField(
@@ -41,6 +51,10 @@ class LabeledField extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: onSubmitted,
           autofillHints: autofillHints,
+          inputFormatters: inputFormatters,
+          textCapitalization: textCapitalization,
+          autocorrect: textCapitalization != TextCapitalization.none,
+          enableSuggestions: !obscure,
           style: AppText.body,
           decoration: InputDecoration(
             hintText: hint,
@@ -71,6 +85,67 @@ class LabeledField extends StatelessWidget {
       else if (helper != null)
         Padding(padding: const EdgeInsets.only(top: 6), child: Text(helper!, style: AppText.small)),
     ],
+  );
+}
+
+/// Ô mật khẩu: ẩn ký tự, bấm Hiện để xem lại.
+class PasswordField extends StatefulWidget {
+  const PasswordField({super.key, required this.label, required this.controller, this.helper, this.error, this.isNew = false, this.onChanged, this.onSubmitted});
+
+  final String label;
+  final TextEditingController controller;
+  final String? helper;
+  final String? error;
+
+  /// Mật khẩu đang đặt mới, để trình quản lý mật khẩu gợi ý đúng.
+  final bool isNew;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool _hidden = true;
+
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    label: widget.label,
+    controller: widget.controller,
+    helper: widget.helper,
+    error: widget.error,
+    obscure: _hidden,
+    keyboardType: TextInputType.visiblePassword,
+    textInputAction: TextInputAction.done,
+    autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
+    onChanged: widget.onChanged,
+    onSubmitted: widget.onSubmitted,
+    trailing: LinkButton(_hidden ? 'Hiện' : 'Ẩn', onPressed: () => setState(() => _hidden = !_hidden)),
+  );
+}
+
+/// Ô nhập mã 6 số gửi qua email.
+class CodeField extends StatelessWidget {
+  const CodeField({super.key, required this.controller, this.error, this.onChanged, this.onSubmitted});
+
+  final TextEditingController controller;
+  final String? error;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    label: 'Mã 6 số',
+    hint: '000000',
+    controller: controller,
+    error: error,
+    keyboardType: TextInputType.number,
+    textInputAction: TextInputAction.done,
+    autofillHints: const [AutofillHints.oneTimeCode],
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
   );
 }
 

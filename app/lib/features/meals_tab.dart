@@ -1,7 +1,6 @@
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/server_status.dart';
 import '../ui/buttons.dart';
 import '../ui/inputs.dart';
 import '../ui/panels.dart';
@@ -17,9 +16,8 @@ String shortDate(DateTime d) => '${d.day}/${d.month}';
 String weekdayShort(DateTime d) => d.weekday == DateTime.sunday ? 'CN' : 'T${d.weekday + 1}';
 
 class MealsTab extends StatefulWidget {
-  const MealsTab({super.key, required this.server, required this.today});
+  const MealsTab({super.key, required this.today});
 
-  final ServerStatus server;
   final DateTime today;
 
   @override
@@ -35,7 +33,6 @@ class _MealsTabState extends State<MealsTab> {
     final onPlan = _section == 0;
     return TabPage(
       title: 'Bữa ăn',
-      server: widget.server,
       body: Column(
         children: [
           Padding(

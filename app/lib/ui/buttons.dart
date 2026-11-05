@@ -12,6 +12,11 @@ Widget _content(String label, IconData? icon) => Row(
   ],
 );
 
+final _spinner = Semantics(
+  label: 'Đang xử lý',
+  child: const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onDisabled)),
+);
+
 final _shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button));
 
 /// Việc chính của màn hình, mỗi màn chỉ có một. [busy] khóa nút trong lúc chờ để không gửi hai lần.
@@ -37,23 +42,22 @@ class PrimaryButton extends StatelessWidget {
       textStyle: AppText.button,
       shape: _shape,
     ),
-    child: busy
-        ? Semantics(label: 'Đang xử lý', child: const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.onDisabled)))
-        : _content(label, icon),
+    child: busy ? _spinner : _content(label, icon),
   );
 }
 
 class SecondaryButton extends StatelessWidget {
-  const SecondaryButton(this.label, {super.key, required this.onPressed, this.icon, this.color = AppColors.ink});
+  const SecondaryButton(this.label, {super.key, required this.onPressed, this.icon, this.color = AppColors.ink, this.busy = false});
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final Color color;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
-    onPressed: onPressed,
+    onPressed: busy ? null : onPressed,
     style: OutlinedButton.styleFrom(
       backgroundColor: AppColors.surface,
       foregroundColor: color,
@@ -64,7 +68,7 @@ class SecondaryButton extends StatelessWidget {
       textStyle: AppText.button,
       shape: _shape,
     ),
-    child: _content(label, icon),
+    child: busy ? _spinner : _content(label, icon),
   );
 }
 
@@ -80,6 +84,7 @@ class LinkButton extends StatelessWidget {
     onPressed: onPressed,
     style: TextButton.styleFrom(
       foregroundColor: color,
+      disabledForegroundColor: AppColors.muted,
       minimumSize: const Size(kMinTouch, kMinTouch),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       textStyle: AppText.label,

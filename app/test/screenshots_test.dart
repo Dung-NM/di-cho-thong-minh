@@ -24,8 +24,61 @@ void main() {
 
   testWidgets('ảnh mất kết nối', (tester) async {
     usePhone(tester);
-    await openApp(tester, api: offlineApi());
+    await openApp(tester, server: FakeServer()..offline = true);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/mat_ket_noi.png'));
+  });
+
+  Future<void> shot(WidgetTester tester, String file) async {
+    await tester.pumpAndSettle();
+    await settleImages(tester);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$file.png'));
+  }
+
+  testWidgets('ảnh đăng nhập, tạo tài khoản, xác minh', (tester) async {
+    usePhone(tester);
+    await openApp(tester, signedIn: false, server: FakeServer()..on['POST /auth/register'] = (_) => jsonResponse({'data': {'email': 'minh@example.com', 'resendIn': 60}}, 201));
+    await shot(tester, 'dang_nhap');
+    await tester.tap(find.text('Đăng ký'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Email'), 'minh@example');
+    await tester.enterText(field('Mật khẩu'), '1234');
+    await tester.tap(find.text('Đăng ký'));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await shot(tester, 'tao_tai_khoan_loi');
+    await tester.enterText(field('Tên của bạn'), 'Minh');
+    await tester.enterText(field('Email'), 'minh@example.com');
+    await tester.enterText(field('Mật khẩu'), 'matkhau123');
+    await tester.tap(find.text('Đăng ký'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/xac_minh.png'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('ảnh quên và đặt lại mật khẩu', (tester) async {
+    usePhone(tester);
+    await openApp(tester, signedIn: false, server: FakeServer()..on['POST /auth/resend'] = (_) => jsonResponse({'data': {'resendIn': 0}}));
+    await tester.enterText(field('Email'), 'lan@example.com');
+    await tester.tap(find.text('Quên mật khẩu?'));
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await shot(tester, 'quen_mat_khau');
+    await tester.tap(find.text('Gửi mã'));
+    await shot(tester, 'dat_mat_khau_moi');
+  });
+
+  testWidgets('ảnh vào gia đình', (tester) async {
+    usePhone(tester);
+    await openApp(tester, server: FakeServer(me: snapshot(invites: [inviteFromMinh])));
+    await shot(tester, 'vao_gia_dinh');
+  });
+
+  testWidgets('ảnh mời thành viên', (tester) async {
+    usePhone(tester);
+    await openApp(tester);
+    await openTab(tester, 'Gia đình');
+    await tester.tap(find.text('Mời thành viên'));
+    await shot(tester, 'moi_thanh_vien');
   });
 
   testWidgets('ảnh bộ thành phần', (tester) async {

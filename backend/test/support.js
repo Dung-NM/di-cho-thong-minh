@@ -1,0 +1,55 @@
+import { closeDb, openDb } from '../src/db/index.js';
+import { createApp } from '../src/app.js';
+import { mailer } from '../src/lib/mailer.js';
+import { resetLimits } from '../src/services/accounts.js';
+
+/** Máy chủ thật với cơ sở dữ liệu trong bộ nhớ; thư gửi đi được giữ lại trong `mails`. */
+export async function startServer() {
+  await openDb({ databaseUrl: '', dataDir: 'memory://' });
+  const mails = [];
+  mailer.send = async (m) => void mails.push(m);
+  const server = createApp().listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  /** Trả về { status, data, error }. */
+  const call = async (method, path, { token, body } = {}) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body !== undefined && { 'content-type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, ...(await res.json()) };
+  };
+  const lastCode = (to, purpose = 'verify') => mails.findLast((m) => m.to === to && m.purpose === purpose)?.code;
+
+  let n = 0;
+  /** Đăng ký và xác minh xong một người mới. */
+  const newUser = async (name = 'Lan') => {
+    const email = `u${++n}@example.com`;
+    resetLimits();
+    await call('POST', '/auth/register', { body: { name, email, password: 'matkhau123' } });
+    const { data } = await call('POST', '/auth/verify', { body: { email, password: 'matkhau123', code: lastCode(email) } });
+    const { data: snap } = await call('GET', '/me', { token: data.token });
+    return { email, token: data.token, id: snap.me.id };
+  };
+  const newHousehold = async (name = 'Nhà mình') => {
+    const owner = await newUser('Lan');
+    await call('POST', '/household', { token: owner.token, body: { name } });
+    return owner;
+  };
+  /** Mời rồi chấp nhận, trả về thành viên mới. */
+  const joinHousehold = async (owner, name = 'Minh') => {
+    const user = await newUser(name);
+    await call('POST', '/household/invites', { token: owner.token, body: { email: user.email } });
+    const { data } = await call('GET', '/me', { token: user.token });
+    await call('POST', `/invites/${data.invites[0].id}/accept`, { token: user.token });
+    return user;
+  };
+  const stop = async () => {
+    server.close();
+    server.closeAllConnections();
+    await closeDb();
+  };
+  return { base, call, mails, lastCode, newUser, newHousehold, joinHousehold, stop };
+}

@@ -1,21 +1,17 @@
 import 'package:flutter/widgets.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 
-import '../data/server_status.dart';
 import '../ui/buttons.dart';
 import '../ui/states.dart';
 import '../ui/tab_page.dart';
 import 'not_ready.dart';
 
 class FridgeTab extends StatelessWidget {
-  const FridgeTab({super.key, required this.server});
-
-  final ServerStatus server;
+  const FridgeTab({super.key});
 
   @override
   Widget build(BuildContext context) => TabPage(
     title: 'Tủ lạnh',
-    server: server,
     body: const EmptyState(
       art: ['sua', 'thitbo', 'carot'],
       title: 'Tủ chưa có gì',

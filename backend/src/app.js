@@ -1,6 +1,7 @@
 import express from 'express';
 import { one } from './db/index.js';
 import { ApiError } from './lib/errors.js';
+import { routes } from './routes.js';
 
 export function createApp() {
   const app = express();
@@ -12,6 +13,8 @@ export function createApp() {
     await one('SELECT 1 AS ok');
     res.json({ data: { status: 'ok' } });
   });
+
+  app.use(routes());
 
   app.use((req) => {
     throw new ApiError(404, 'not_found', `Không có đường dẫn ${req.method} ${req.path}`);

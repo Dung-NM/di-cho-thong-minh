@@ -37,8 +37,7 @@ test('máy chủ trả lời khi còn sống', async () => {
 
 test('đường dẫn lạ và dữ liệu hỏng trả lỗi có cấu trúc, không lộ chi tiết', async () => {
   const a = await fetch(`${base}/khong-co`);
-  assert.equal(a.status, 404);
-  assert.equal((await a.json()).error.code, 'not_found');
+  assert.equal(a.status, 401, 'chưa đăng nhập thì không cho biết đường dẫn nào có thật');
   const b = await fetch(`${base}/health`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{hỏng' });
   assert.equal(b.status, 400);
   assert.equal((await b.json()).error.code, 'bad_json');
@@ -125,7 +124,7 @@ test('tắt máy chủ mở lại thì dữ liệu còn, cấu trúc không dự
   };
   try {
     run("await query(\"INSERT INTO categories (name) VALUES ('Còn đây')\")");
-    assert.equal(run("console.log((await query('SELECT name FROM categories'))[0].name, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 1');
+    assert.equal(run("console.log((await query('SELECT name FROM categories'))[0].name, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 2');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

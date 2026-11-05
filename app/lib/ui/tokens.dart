@@ -30,6 +30,9 @@ abstract final class AppColors {
   static const noteBackground = Color(0xFFFFF0DF);
   static const onNote = Color(0xFF7A3700);
   static const toastAction = Color(0xFFA9E0BE);
+  /// Nền chữ cái đầu tên của từng thành viên.
+  static const avatars = [sunSoft, Color(0xFFDBE9F6), Color(0xFFFDE4CD), Color(0xFFEAE2F4)];
+
   static const scrim = Color(0x80101C14);
 }
 
@@ -57,6 +60,7 @@ abstract final class AppText {
     color: AppColors.ink,
   );
 
+  static final appName = _style(32, 40, FontWeight.w700).copyWith(color: AppColors.green);
   static final tabTitle = _style(29, 36, FontWeight.w700).copyWith(color: AppColors.green);
   static final pageTitle = _style(20, 28, FontWeight.w700).copyWith(color: AppColors.green);
   static final sheetTitle = _style(21, 28, FontWeight.w700);

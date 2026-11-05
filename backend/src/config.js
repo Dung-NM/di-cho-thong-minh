@@ -13,4 +13,6 @@ export const config = {
   // "memory://" dùng cho kiểm thử: dữ liệu mất khi tắt.
   dataDir: env.DATA_DIR || path.join(root, 'data', 'pgdata'),
   timezone: 'Asia/Ho_Chi_Minh',
+  // Chỉ in mã xác minh ra cửa sổ khi chạy trên máy, không bao giờ in trên máy chủ thật.
+  printCodes: env.NODE_ENV !== 'production',
 };

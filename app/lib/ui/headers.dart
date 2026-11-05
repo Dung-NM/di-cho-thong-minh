@@ -71,14 +71,15 @@ class TabHeader extends StatelessWidget {
   );
 }
 
-/// Đầu trang của màn hình con, có nút quay lại.
+/// Đầu trang của màn hình con. [canGoBack] tắt khi không có chỗ nào để quay lại.
 class PageHeader extends StatelessWidget {
-  const PageHeader(this.title, {super.key, this.subtitle, this.trailing, this.onBack});
+  const PageHeader(this.title, {super.key, this.subtitle, this.trailing, this.onBack, this.canGoBack = true});
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onBack;
+  final bool canGoBack;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -89,7 +90,10 @@ class PageHeader extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 8, 8, 12),
         child: Row(
           children: [
-            AppIconButton(icon: LucideIcons.arrowLeft, label: 'Quay lại', color: AppColors.green, onPressed: onBack ?? () => Navigator.of(context).maybePop()),
+            if (canGoBack)
+              AppIconButton(icon: LucideIcons.arrowLeft, label: 'Quay lại', color: AppColors.green, onPressed: onBack ?? () => Navigator.of(context).maybePop())
+            else
+              const SizedBox(height: kMinTouch, width: 8),
             const SizedBox(width: 4),
             Expanded(
               child: Column(

@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:di_cho_thong_minh/app.dart';
 import 'package:di_cho_thong_minh/data/api_client.dart';
+import 'package:di_cho_thong_minh/data/session.dart';
+import 'package:di_cho_thong_minh/data/token_store.dart';
+import 'package:di_cho_thong_minh/ui/inputs.dart';
 import 'package:di_cho_thong_minh/ui/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +19,62 @@ final kToday = DateTime(2026, 12, 27, 9);
 
 http.Response jsonResponse(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
-ApiClient onlineApi() => ApiClient(client: MockClient((_) async => jsonResponse({'data': {'status': 'ok'}})));
-ApiClient offlineApi() => ApiClient(client: MockClient((_) async => throw const SocketException('tắt')));
+Map<String, dynamic> snapshot({String name = 'Lan', bool isAdmin = false, Map<String, dynamic>? household, List<Map<String, dynamic>> invites = const []}) => {
+  'me': {'id': 1, 'name': name, 'email': 'lan@example.com', 'isAdmin': isAdmin},
+  'household': household,
+  'invites': invites,
+};
+
+Map<String, dynamic> member(int id, String name, {bool isOwner = false}) => {'id': id, 'name': name, 'email': 'nguoi$id@example.com', 'isOwner': isOwner};
+
+Map<String, dynamic> householdJson({String name = 'Nhà mình', bool isOwner = true, List<Map<String, dynamic>>? members, List<Map<String, dynamic>>? pending}) => {
+  'id': 1,
+  'name': name,
+  'isOwner': isOwner,
+  'warnDays': 3,
+  'members': members ?? [member(1, 'Lan', isOwner: true), member(2, 'Minh'), member(3, 'Hoa')],
+  'pending': pending ?? [{'id': 9, 'email': 'tuan@example.com'}],
+};
+
+final inviteFromMinh = {'id': 5, 'householdName': 'Nhà Minh', 'invitedBy': 'Minh'};
+
+/// Máy chủ giả: [me] là câu trả lời của GET /me, [on] là câu trả lời riêng cho từng đường dẫn.
+class FakeServer {
+  FakeServer({Map<String, dynamic>? me}) : me = me ?? snapshot(household: householdJson());
+
+  Map<String, dynamic> me;
+  bool offline = false;
+  final on = <String, FutureOr<http.Response> Function(Map<String, dynamic> body)>{};
+  final calls = <String>[];
+
+  late final api = ApiClient(
+    client: MockClient((r) async {
+      final key = '${r.method} ${r.url.path}';
+      calls.add(key);
+      if (offline) throw const SocketException('tắt');
+      final handler = on[key];
+      if (handler != null) return handler(r.body.isEmpty ? {} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>);
+      if (key == 'GET /me') return jsonResponse({'data': me});
+      return jsonResponse({'data': <String, dynamic>{}});
+    }),
+  );
+
+  int count(String key) => calls.where((c) => c == key).length;
+}
+
+http.Response errorResponse(int status, String code, String message, {String? field}) =>
+    jsonResponse({'error': {'code': code, 'message': message, 'field': field}}, status);
+
+class MemoryTokenStore implements TokenStore {
+  MemoryTokenStore([this.token]);
+
+  String? token;
+
+  @override
+  Future<String?> read() async => token;
+  @override
+  Future<void> write(String? value) async => token = value;
+}
 
 /// Nạp phông thật; không có bước này chữ trong kiểm thử là các ô vuông, đo tràn chữ sẽ sai.
 Future<void> loadFonts() async {
@@ -47,11 +105,18 @@ Future<void> settleImages(WidgetTester tester) async {
   }
 }
 
-Future<void> openApp(WidgetTester tester, {ApiClient? api}) async {
-  await tester.pumpWidget(DiChoApp(api: api ?? onlineApi(), today: kToday));
+/// Mở app; mặc định là đã đăng nhập và đã ở trong một gia đình.
+Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store}) async {
+  final session = Session((server ?? FakeServer()).api, store ?? MemoryTokenStore(signedIn ? 'the' : null));
+  await tester.pumpWidget(DiChoApp(session: session, today: kToday));
   await tester.pump();
   await tester.pump();
+  await tester.pump();
+  return session;
 }
+
+/// Ô nhập theo nhãn phía trên nó.
+Finder field(String label) => find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(LabeledField)), matching: find.byType(TextField));
 
 Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(find.descendant(of: find.byType(Scaffold), matching: find.text(label)).last);
