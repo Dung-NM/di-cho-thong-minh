@@ -24,6 +24,19 @@ Chạy trên điện thoại thật cắm cáp: `adb reverse tcp:3000 tcp:3000` 
 Chưa nối hộp thư: mã xác minh email và mã đặt lại mật khẩu in ở cửa sổ máy chủ. Đặt `NODE_ENV=production` thì
 không in mã nữa; trước khi đưa lên mạng phải nối hộp thư ở `backend/src/lib/mailer.js`.
 
+## Quản trị viên
+
+Quản trị viên sửa danh mục chung ở tab Gia đình, mục Danh mục thực phẩm. Cấp quyền theo email đã đăng ký;
+nếu dùng cơ sở dữ liệu nhúng thì tắt máy chủ trước:
+
+```
+cd backend
+npm run admin -- ten@gmail.com         # cấp
+npm run admin -- ten@gmail.com --bo    # bỏ
+```
+
+Danh mục có sẵn và nguồn của số ngày bảo quản nằm trong `backend/src/db/migrations/003_catalog.sql`.
+
 ## Kiểm thử
 
 ```

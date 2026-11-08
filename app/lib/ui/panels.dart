@@ -71,6 +71,24 @@ class ListRow extends StatelessWidget {
   );
 }
 
+/// Nhãn nhỏ ở cuối dòng, ví dụ "Đang ẩn".
+class Tag extends StatelessWidget {
+  const Tag(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: AppColors.neutral, borderRadius: BorderRadius.circular(8)),
+    // Nhãn phụ chỉ phóng tới 1,3 lần để nhường chỗ cho tên.
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Text(text, style: AppText.nav.copyWith(fontWeight: FontWeight.w600, color: AppColors.onNeutral)),
+    ),
+  );
+}
+
 /// Ô nhắc nhở màu cam nhạt, có thể kèm một nút.
 class NoteBox extends StatelessWidget {
   const NoteBox({super.key, required this.icon, required this.text, this.action});

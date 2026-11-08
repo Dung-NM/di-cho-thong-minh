@@ -14,15 +14,49 @@ const INT8 = 20, NUMERIC = 1700, DATE = 1082;
 
 let driver = null;
 
+/**
+ * PGlite không chịu được hai tiến trình cùng mở một thư mục, dữ liệu sẽ hỏng.
+ * Giữ một tệp khóa ghi số tiến trình; tiến trình đó không còn sống thì khóa coi như bỏ.
+ */
+function lockDir(dataDir) {
+  const file = `${dataDir}.lock`;
+  const alive = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return e.code === 'EPERM';
+    }
+  };
+  for (;;) {
+    try {
+      fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
+      return () => fs.rmSync(file, { force: true });
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const pid = Number(fs.readFileSync(file, 'utf8'));
+      if (pid > 0 && alive(pid)) throw new Error(`Cơ sở dữ liệu đang được mở bởi tiến trình ${pid}. Tắt máy chủ rồi chạy lại. Nếu chắc chắn không có gì đang chạy, xóa tệp ${file}`);
+      fs.rmSync(file, { force: true });
+    }
+  }
+}
+
 async function openEmbedded(dataDir) {
   const { PGlite } = await import('@electric-sql/pglite');
-  if (!dataDir.startsWith('memory://')) fs.mkdirSync(dataDir, { recursive: true });
+  const inMemory = dataDir.startsWith('memory://');
+  if (!inMemory) fs.mkdirSync(dataDir, { recursive: true });
+  const unlock = inMemory ? () => {} : lockDir(dataDir);
   const db = new PGlite(dataDir, { parsers: { [INT8]: Number, [NUMERIC]: Number, [DATE]: (v) => v } });
-  await db.waitReady;
+  try {
+    await db.waitReady;
+  } catch (e) {
+    unlock();
+    throw e;
+  }
   return {
     query: (sql, params) => db.query(sql, params),
     transaction: (fn) => db.transaction((t) => fn({ query: (s, p) => t.query(s, p), exec: (s) => t.exec(s) })),
-    close: () => db.close(),
+    close: () => db.close().finally(unlock),
   };
 }
 

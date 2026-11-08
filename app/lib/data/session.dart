@@ -16,6 +16,9 @@ class Session extends ChangeNotifier {
   }
 
   final ApiClient _api;
+
+  /// Cho các phần dữ liệu khác dùng chung phiên đăng nhập này.
+  ApiClient get api => _api;
   final TokenStore _store;
 
   Stage stage = Stage.starting;

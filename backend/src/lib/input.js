@@ -38,3 +38,21 @@ export function readId(value) {
   if (!Number.isSafeInteger(id) || id <= 0) fail(404, 'not_found', 'Không tìm thấy');
   return id;
 }
+
+export function readBool(body, field) {
+  if (typeof body?.[field] !== 'boolean') fail(400, 'invalid', 'Thiếu lựa chọn có hoặc không', field);
+  return body[field];
+}
+
+export function readChoice(body, field, choices, message) {
+  if (!choices.includes(body?.[field])) fail(400, 'invalid', message, field);
+  return body[field];
+}
+
+/** Hệ số quy đổi, giữ 4 chữ số lẻ như trong cơ sở dữ liệu. */
+export function readFactor(value, field) {
+  const n = typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10_000) / 10_000 : 0;
+  if (n <= 0) fail(400, 'invalid', 'Hệ số phải lớn hơn 0', field);
+  if (n > 1_000_000) fail(400, 'invalid', 'Hệ số lớn quá, tối đa 1.000.000', field);
+  return n;
+}

@@ -16,8 +16,8 @@ before(async () => {
   u = await id("INSERT INTO users (name, email, password_hash) VALUES ('Lan', 'lan@example.com', 'x') RETURNING id");
   h = await id("INSERT INTO households (name, owner_id) VALUES ('Nhà mình', $1) RETURNING id", [u]);
   await query('INSERT INTO household_members (user_id, household_id) VALUES ($1, $2)', [u, h]);
-  unit = await id("INSERT INTO units (name, kind, factor) VALUES ('g', 'mass', 1) RETURNING id");
-  cat = await id("INSERT INTO categories (name, days_cool) VALUES ('Thịt', 2) RETURNING id");
+  unit = await id("SELECT id FROM units WHERE name = 'g'");
+  cat = await id("SELECT id FROM categories WHERE name = 'Thịt'");
   food = await id("INSERT INTO foods (name, category_id, unit_id) VALUES ('Thịt bò', $1, $2) RETURNING id", [cat, unit]);
   server = createApp().listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
@@ -56,8 +56,8 @@ test('BR-04: ngưỡng nhắc chỉ từ 1 đến 14', async () => {
 });
 
 test('đơn vị khối lượng phải có hệ số, đơn vị đếm thì không', async () => {
-  await rejects("INSERT INTO units (name, kind) VALUES ('kg', 'mass')", [], CHECK);
-  await rejects("INSERT INTO units (name, kind, factor) VALUES ('quả', 'count', 1)", [], CHECK);
+  await rejects("INSERT INTO units (name, kind) VALUES ('tạ', 'mass')", [], CHECK);
+  await rejects("INSERT INTO units (name, kind, factor) VALUES ('thùng', 'count', 1)", [], CHECK);
 });
 
 test('BR-14: món riêng trùng tên được giữa hai nhà, không trùng trong một nhà', async () => {
@@ -124,7 +124,9 @@ test('tắt máy chủ mở lại thì dữ liệu còn, cấu trúc không dự
   };
   try {
     run("await query(\"INSERT INTO categories (name) VALUES ('Còn đây')\")");
-    assert.equal(run("console.log((await query('SELECT name FROM categories'))[0].name, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 2');
+    assert.equal(run("console.log((await query('SELECT name FROM categories ORDER BY id DESC'))[0].name, (await query('SELECT name FROM categories')).length, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 8 3');
+    const second = run("const e = await import('node:child_process'); const r = e.spawnSync(process.execPath, ['scripts/admin.js', 'a@example.com'], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: '', DATA_DIR: process.env.T } }); console.log(r.status, r.stderr)");
+    assert.match(second, /^1 .*đang được mở bởi tiến trình/, 'hai tiến trình không được cùng mở một cơ sở dữ liệu');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

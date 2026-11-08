@@ -81,6 +81,40 @@ void main() {
     await shot(tester, 'moi_thanh_vien');
   });
 
+  testWidgets('ảnh danh mục', (tester) async {
+    usePhone(tester);
+    await openCatalog(tester, adminServer());
+    await shot(tester, 'danh_muc');
+    await tester.tap(find.text('Loại'));
+    await shot(tester, 'danh_muc_loai');
+    await tester.tap(find.text('Thịt'));
+    await shot(tester, 'sua_loai');
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đơn vị'));
+    await shot(tester, 'danh_muc_don_vi');
+    await tester.tap(find.text('Thêm đơn vị'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Khối lượng').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Tên đơn vị'), 'lạng');
+    await tester.enterText(field('1 đơn vị bằng bao nhiêu g'), '100');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await shot(tester, 'don_vi_moi');
+  });
+
+  testWidgets('ảnh sửa thực phẩm', (tester) async {
+    usePhone(tester);
+    await openCatalog(tester, adminServer());
+    await tester.scrollUntilVisible(find.text('Hành tây'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Hành tây'));
+    await shot(tester, 'sua_thuc_pham');
+    await tester.tap(find.text('Đặt riêng'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await shot(tester, 'sua_thuc_pham_rieng');
+  });
+
   testWidgets('ảnh bộ thành phần', (tester) async {
     usePhone(tester, height: 1240);
     await showWidgetInApp(tester, gallery());

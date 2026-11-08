@@ -47,13 +47,18 @@ class FakeServer {
   final on = <String, FutureOr<http.Response> Function(Map<String, dynamic> body)>{};
   final calls = <String>[];
 
+  /// Trả lời cho những đường dẫn không có trong [on]; null là dùng câu trả lời mặc định.
+  http.Response? Function(String key, Map<String, dynamic> body)? fallback;
+
   late final api = ApiClient(
     client: MockClient((r) async {
       final key = '${r.method} ${r.url.path}';
       calls.add(key);
       if (offline) throw const SocketException('tắt');
       final handler = on[key];
-      if (handler != null) return handler(r.body.isEmpty ? {} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>);
+      final body = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      if (handler != null) return handler(body);
+      if (fallback?.call(key, body) case final reply?) return reply;
       if (key == 'GET /me') return jsonResponse({'data': me});
       return jsonResponse({'data': <String, dynamic>{}});
     }),
@@ -137,4 +142,72 @@ Future<void> expectTouchTargets(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   handle.dispose();
+}
+
+Map<String, dynamic> _days(int? cool, int? freezer, int? pantry) => {'cool': cool, 'freezer': freezer, 'pantry': pantry};
+
+/// Danh mục rút gọn, cùng dạng với GET /admin/catalog.
+Map<String, dynamic> catalogJson() {
+  final units = [
+    for (final (i, (name, kind, factor)) in [('g', 'mass', 1), ('kg', 'mass', 1000), ('ml', 'volume', 1), ('lít', 'volume', 1000), ('quả', 'count', null), ('củ', 'count', null), ('bó', 'count', null), ('hộp', 'count', null)].indexed)
+      {'id': i + 1, 'name': name, 'kind': kind, 'factor': factor, 'isBase': factor == 1, 'hidden': false, 'inUse': name != 'hộp'},
+  ];
+  final categories = [
+    for (final (i, (name, art, needs, days)) in [
+      ('Rau củ', 'carot', true, _days(3, 300, 1)),
+      ('Thịt', 'thitbo', true, _days(3, 120, null)),
+      ('Cá, hải sản', 'caloc', true, _days(1, 60, null)),
+      ('Trứng, sữa, đậu', 'trung', true, _days(5, 30, null)),
+      ('Trái cây', 'tao', true, _days(3, 300, 3)),
+      ('Gạo, mì, đồ khô', 'gao', true, _days(null, null, 365)),
+      ('Gia vị', 'muoi', false, _days(null, null, null)),
+    ].indexed)
+      {'id': i + 1, 'name': name, 'art': art, 'needsExpiry': needs, 'days': days, 'hidden': false, 'inUse': true},
+  ];
+  final foods = [
+    for (final (i, (name, art, category, unit)) in [
+      ('Thịt bò thăn', 'thitbo', 2, 1), ('Thịt ba chỉ', 'bachi', 2, 1), ('Sườn non', 'suon', 2, 1), ('Thịt gà ta', 'ga', 2, 2), //
+      ('Tôm sú', 'tom', 3, 1), ('Cá lóc', 'caloc', 3, 1), ('Trứng gà', 'trung', 4, 5), ('Sữa tươi không đường', 'sua', 4, 8), ('Hành tây', 'hanhtay', 1, 6), ('Cà chua', 'cachua', 1, 1),
+    ].indexed)
+      {'id': i + 1, 'name': name, 'art': art, 'categoryId': category, 'unitId': unit, 'location': 'cool', 'isPrivate': false, 'hidden': name == 'Sườn non', 'inUse': name != 'Cà chua', 'own': null, 'conversions': name == 'Hành tây' ? [{'unitId': 6, 'kind': 'mass', 'factor': 150}] : <Object>[]},
+  ];
+  return {'units': units, 'categories': categories, 'foods': foods};
+}
+
+/// Máy chủ giả có quản trị viên đăng nhập; mọi thay đổi được ghi vào [sent] và danh mục trả về giữ nguyên.
+FakeServer adminServer({Map<String, dynamic>? catalog, List<Map<String, dynamic>>? sent}) {
+  final server = FakeServer(me: snapshot(isAdmin: true, household: householdJson()));
+  final data = catalog ?? catalogJson();
+  server.on['GET /admin/catalog'] = (_) => jsonResponse({'data': data});
+  server.fallback = (key, body) {
+    if (!key.contains('/admin/')) return null;
+    sent?.add({'call': key, ...body});
+    return jsonResponse({'data': data});
+  };
+  return server;
+}
+
+/// Cuộn tới rồi bấm; danh sách dài chỉ dựng phần đang thấy nên phải cuộn xuống, rồi ngược lên để tìm.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  for (final step in [-150.0, 150.0]) {
+    for (var i = 0; i < 40 && finder.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).hitTestable().last, Offset(0, step));
+      await tester.pumpAndSettle();
+    }
+  }
+  finder = finder.first;
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> openCatalog(WidgetTester tester, FakeServer server, [String? tab]) async {
+  await openApp(tester, server: server);
+  await openTab(tester, 'Gia đình');
+  await tapVisible(tester, find.text('Danh mục thực phẩm'));
+  if (tab != null) {
+    await tester.tap(find.text(tab));
+    await tester.pumpAndSettle();
+  }
 }

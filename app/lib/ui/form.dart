@@ -41,7 +41,8 @@ mixin FormSubmit<T extends StatefulWidget> on State<T> {
     } on ApiException catch (e) {
       if (mounted) setState(() => check.containsKey(e.field) ? errors = {e.field!: e.message} : formError = e.message);
     } finally {
-      if (mounted) setState(() => busy = false);
+      // Đã đóng biểu mẫu thì giữ nút khóa, kẻo lần bấm thừa lúc bảng đang trượt xuống lại gửi thêm một lần.
+      if (mounted && (ModalRoute.of(context)?.isActive ?? true)) setState(() => busy = false);
     }
   }
 
@@ -53,11 +54,12 @@ mixin FormSubmit<T extends StatefulWidget> on State<T> {
 
 /// Màn biểu mẫu: đầu trang, nội dung cuộn được, nút chính luôn nằm trên bàn phím.
 class FormPage extends StatelessWidget {
-  const FormPage({super.key, required this.title, required this.children, required this.action});
+  const FormPage({super.key, required this.title, required this.children, required this.action, this.controller});
 
   final String title;
   final List<Widget> children;
   final Widget action;
+  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -66,7 +68,7 @@ class FormPage extends StatelessWidget {
         PageHeader(title),
         Expanded(
           child: AutofillGroup(
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: children),
+            child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: children),
           ),
         ),
         BottomAction(child: SafeArea(top: false, child: action)),

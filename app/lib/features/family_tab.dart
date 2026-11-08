@@ -12,6 +12,7 @@ import '../ui/panels.dart';
 import '../ui/tab_page.dart';
 import '../ui/tokens.dart';
 import 'account/sign_out.dart';
+import 'catalog/catalog_page.dart';
 import 'not_ready.dart';
 
 class FamilyTab extends StatelessWidget {
@@ -108,7 +109,7 @@ class FamilyTab extends StatelessWidget {
                       title: 'Danh mục thực phẩm',
                       subtitle: 'Chỉ quản trị viên thấy mục này',
                       showChevron: true,
-                      onTap: notReady(context, 'Danh mục thực phẩm'),
+                      onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => CatalogPage(api: session.api))),
                     ),
                   ListRow(leading: const _RowIcon(LucideIcons.logOut), title: 'Đăng xuất', onTap: () => askSignOut(context, session)),
                 ],

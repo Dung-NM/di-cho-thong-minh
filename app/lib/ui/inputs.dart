@@ -209,6 +209,87 @@ class ChoicePill extends StatelessWidget {
   );
 }
 
+/// Nhóm nút chọn một, có nhãn ở trên, tự xuống dòng khi hết chỗ.
+class ChoiceGroup<T> extends StatelessWidget {
+  const ChoiceGroup({super.key, required this.label, required this.options, required this.selected, required this.onChanged});
+
+  final String label;
+  final Map<T, String> options;
+  final T? selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    label: label,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(child: Text(label, style: AppText.label)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final MapEntry(:key, :value) in options.entries) ChoicePill(value, selected: key == selected, onTap: () => onChanged(key))],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Nhãn bên trái, nút điều chỉnh bên phải; chữ to thì nút xuống dòng dưới.
+class SettingLine extends StatelessWidget {
+  const SettingLine({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: kMinTouch, minWidth: double.infinity),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      children: [Text(label, style: AppText.label), child],
+    ),
+  );
+}
+
+/// Bật tắt; bấm vào chữ cũng được.
+class SwitchLine extends StatelessWidget {
+  const SwitchLine({super.key, required this.label, required this.value, required this.onChanged});
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTouch),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: AppText.label)),
+            const SizedBox(width: 12),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              activeTrackColor: AppColors.green,
+              inactiveThumbColor: AppColors.chevron,
+              inactiveTrackColor: AppColors.surface,
+              trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.green : AppColors.chevron),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// Chuyển giữa hai, ba phần trong cùng một tab.
 class SegmentedTabs extends StatelessWidget {
   const SegmentedTabs({super.key, required this.labels, required this.index, required this.onChanged});

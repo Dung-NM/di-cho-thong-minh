@@ -1,6 +1,7 @@
 import express from 'express';
 import { fail } from './lib/errors.js';
 import * as accounts from './services/accounts.js';
+import * as catalog from './services/catalog.js';
 import * as households from './services/households.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
@@ -14,6 +15,11 @@ async function signedIn(req) {
 async function inHousehold(req) {
   req.household = await households.householdOf(req.user.id);
   if (!req.household) fail(403, 'no_household', 'Bạn không còn trong gia đình nào');
+}
+
+/** Danh mục chung chỉ quản trị viên được xem đủ và sửa (FR-16). */
+async function isAdmin(req) {
+  if (req.user.system_role !== 'admin') fail(403, 'not_admin', 'Chỉ quản trị viên làm được việc này');
 }
 
 const gate = (check) => async (req, _res, next) => {
@@ -65,5 +71,32 @@ export function routes() {
     await households.removeMember(req.user, req.household, req.params.id);
     await me(req, res);
   });
+  r.get('/household/catalog', async (req, res) => send(res, await catalog.forHousehold(req.household)));
+  r.post('/household/foods', async (req, res) => {
+    const out = await catalog.addPrivateFood(req.user, req.household, req.body);
+    send(res, out, out.existed ? 200 : 201);
+  });
+
+  r.use('/admin', gate(isAdmin));
+  const all = async (res, status) => send(res, await catalog.forAdmin(), status);
+  r.get('/admin/catalog', (_req, res) => all(res));
+  for (const [path, one] of [['foods', catalog.foods], ['categories', catalog.categories], ['units', catalog.units]]) {
+    r.post(`/admin/${path}`, async (req, res) => {
+      await one.create(req.body, req.user);
+      await all(res, 201);
+    });
+    r.put(`/admin/${path}/:id`, async (req, res) => {
+      await one.update(req.params.id, req.body);
+      await all(res);
+    });
+    r.put(`/admin/${path}/:id/hidden`, async (req, res) => {
+      await one.setHidden(req.params.id, req.body);
+      await all(res);
+    });
+    r.delete(`/admin/${path}/:id`, async (req, res) => {
+      await one.remove(req.params.id);
+      await all(res);
+    });
+  }
   return r;
 }

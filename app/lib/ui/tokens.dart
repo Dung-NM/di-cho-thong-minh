@@ -30,8 +30,20 @@ abstract final class AppColors {
   static const noteBackground = Color(0xFFFFF0DF);
   static const onNote = Color(0xFF7A3700);
   static const toastAction = Color(0xFFA9E0BE);
+
   /// Nền chữ cái đầu tên của từng thành viên.
   static const avatars = [sunSoft, Color(0xFFDBE9F6), Color(0xFFFDE4CD), Color(0xFFEAE2F4)];
+
+  /// Nền ô hình theo loại thực phẩm, tra bằng tên hình của loại. Loại mới thêm dùng [neutral].
+  static const tints = {
+    'carot': Color(0xFFE1F0DA),
+    'thitbo': Color(0xFFFADFDC),
+    'caloc': Color(0xFFDBE9F6),
+    'trung': Color(0xFFFAEDBE),
+    'tao': Color(0xFFFDE4CD),
+    'gao': Color(0xFFECE4D9),
+    'muoi': Color(0xFFEAE2F4),
+  };
 
   static const scrim = Color(0x80101C14);
 }
