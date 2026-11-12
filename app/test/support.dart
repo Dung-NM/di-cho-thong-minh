@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:di_cho_thong_minh/app.dart';
 import 'package:di_cho_thong_minh/data/api_client.dart';
+import 'package:di_cho_thong_minh/data/dates.dart';
 import 'package:di_cho_thong_minh/data/session.dart';
 import 'package:di_cho_thong_minh/data/token_store.dart';
 import 'package:di_cho_thong_minh/ui/inputs.dart';
@@ -60,6 +61,7 @@ class FakeServer {
       if (handler != null) return handler(body);
       if (fallback?.call(key, body) case final reply?) return reply;
       if (key == 'GET /me') return jsonResponse({'data': me});
+      if (key == 'GET /household/fridge') return jsonResponse({'data': fridgeJson()});
       return jsonResponse({'data': <String, dynamic>{}});
     }),
   );
@@ -111,9 +113,9 @@ Future<void> settleImages(WidgetTester tester) async {
 }
 
 /// Mở app; mặc định là đã đăng nhập và đã ở trong một gia đình.
-Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store}) async {
+Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store, DateTime Function()? now}) async {
   final session = Session((server ?? FakeServer()).api, store ?? MemoryTokenStore(signedIn ? 'the' : null));
-  await tester.pumpWidget(DiChoApp(session: session, today: kToday));
+  await tester.pumpWidget(DiChoApp(session: session, now: now ?? () => kToday));
   await tester.pump();
   await tester.pump();
   await tester.pump();
@@ -191,7 +193,7 @@ FakeServer adminServer({Map<String, dynamic>? catalog, List<Map<String, dynamic>
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   for (final step in [-150.0, 150.0]) {
     for (var i = 0; i < 40 && finder.evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).hitTestable().last, Offset(0, step));
+      await tester.drag(find.byWidgetPredicate((w) => w is ListView || w is CustomScrollView).hitTestable().last, Offset(0, step));
       await tester.pumpAndSettle();
     }
   }
@@ -210,4 +212,47 @@ Future<void> openCatalog(WidgetTester tester, FakeServer server, [String? tab]) 
     await tester.tap(find.text(tab));
     await tester.pumpAndSettle();
   }
+}
+
+/// Một dòng trong tủ. [left] là còn mấy ngày tính từ [kToday], null là không ghi hạn.
+Map<String, dynamic> itemJson(int id, int foodId, num quantity, int unitId, {String location = 'cool', int? left, bool estimated = true, int version = 1}) => {
+  'id': id, 'foodId': foodId, 'quantity': quantity, 'unitId': unitId, 'location': location, 'storedOn': '2026-12-26', //
+  'expiresOn': left == null ? null : formatDay(addDays(kToday, left)), 'estimated': left != null && estimated, 'version': version,
+};
+
+/// Cùng dạng với GET /household/fridge. Mặc định là nhà mới, tủ trống.
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], Map<String, dynamic>? catalog}) => {
+  'catalog': catalog ?? catalogJson(),
+  'items': items,
+  'usual': usual,
+  'common': [7, 1, 10, 8, 2],
+};
+
+/// Tủ có đủ bốn nhóm.
+List<Map<String, dynamic>> fullFridge() => [
+  itemJson(1, 6, 1200, 1, left: 9, location: 'freezer', estimated: false),
+  itemJson(2, 8, 2, 8, left: 0, estimated: false),
+  itemJson(3, 1, 200, 1, left: 2),
+  itemJson(4, 7, 6, 5, left: 4),
+  itemJson(5, 2, 300, 1, left: -1),
+  itemJson(6, 4, 1.5, 2, left: 3, location: 'freezer'),
+  itemJson(7, 9, 3, 6, location: 'pantry'),
+];
+
+/// Máy chủ giả có tủ [fridge]; mọi thay đổi được ghi vào [sent].
+FakeServer fridgeServer({Map<String, dynamic>? fridge, List<Map<String, dynamic>>? sent, Map<String, dynamic>? household}) {
+  final server = FakeServer(me: snapshot(household: household ?? householdJson()));
+  final data = fridge ?? fridgeJson(items: fullFridge());
+  server.on['GET /household/fridge'] = (_) => jsonResponse({'data': data});
+  server.fallback = (key, body) {
+    if (!key.contains('/household/fridge')) return null;
+    sent?.add({'call': key, ...body});
+    return jsonResponse({'data': {...data, if (key.endsWith('/out')) 'undoId': 77}});
+  };
+  return server;
+}
+
+Future<void> openFridge(WidgetTester tester, FakeServer server) async {
+  await openApp(tester, server: server);
+  await openTab(tester, 'Tủ lạnh');
 }

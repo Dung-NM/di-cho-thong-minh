@@ -96,12 +96,16 @@ class PageHeader extends StatelessWidget {
               const SizedBox(height: kMinTouch, width: 8),
             const SizedBox(width: 4),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(header: true, child: Text(title, style: AppText.pageTitle)),
-                  if (subtitle != null) Text(subtitle!, style: AppText.small),
-                ],
+              // Như [TabHeader]: tên món dài mà chữ phóng hết cỡ sẽ chiếm cả màn hình.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(header: true, child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppText.pageTitle)),
+                    if (subtitle != null) Text(subtitle!, style: AppText.small),
+                  ],
+                ),
               ),
             ),
             ?trailing,

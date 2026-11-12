@@ -68,23 +68,33 @@ class LabeledField extends StatelessWidget {
         ),
       ),
       if (error != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Semantics(
-            liveRegion: true,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(LucideIcons.circleAlert, size: 18, color: AppColors.danger),
-                const SizedBox(width: 6),
-                Expanded(child: Text(error!, style: AppText.small.copyWith(color: AppColors.danger))),
-              ],
-            ),
-          ),
-        )
+        FieldError(error!)
       else if (helper != null)
         Padding(padding: const EdgeInsets.only(top: 6), child: Text(helper!, style: AppText.small)),
     ],
+  );
+}
+
+/// Lỗi của một ô, nằm ngay dưới ô đó.
+class FieldError extends StatelessWidget {
+  const FieldError(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(LucideIcons.circleAlert, size: 18, color: AppColors.danger),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text, style: AppText.small.copyWith(color: AppColors.danger))),
+        ],
+      ),
+    ),
   );
 }
 
@@ -157,7 +167,14 @@ class SearchField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   @override
-  Widget build(BuildContext context) => TextField(
+  Widget build(BuildContext context) => controller == null ? _field(null) : ValueListenableBuilder(valueListenable: controller!, builder: (_, value, _) => _field(value.text.isEmpty ? null : _clear));
+
+  void _clear() {
+    controller!.clear();
+    onChanged?.call('');
+  }
+
+  Widget _field(VoidCallback? clear) => TextField(
     controller: controller,
     onChanged: onChanged,
     textInputAction: TextInputAction.search,
@@ -168,6 +185,7 @@ class SearchField extends StatelessWidget {
       filled: true,
       fillColor: AppColors.surface,
       prefixIcon: const Icon(LucideIcons.search, size: 22, color: AppColors.muted),
+      suffixIcon: clear == null ? null : AppIconButton(icon: LucideIcons.x, label: 'Xóa chữ đang tìm', color: AppColors.muted, size: 20, onPressed: clear),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       enabledBorder: _border(AppRadius.button, AppColors.controlBorder),
       focusedBorder: _border(AppRadius.button, AppColors.green, 2),
@@ -209,14 +227,39 @@ class ChoicePill extends StatelessWidget {
   );
 }
 
-/// Nhóm nút chọn một, có nhãn ở trên, tự xuống dòng khi hết chỗ.
+/// Hàng nút chọn một, trượt ngang khi hết chỗ.
+class ChoiceRow<T> extends StatelessWidget {
+  const ChoiceRow({super.key, required this.options, required this.isSelected, required this.onChanged});
+
+  final Map<T, String> options;
+  final bool Function(T) isSelected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Row(
+      children: [
+        for (final (i, MapEntry(:key, :value)) in options.entries.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          ChoicePill(value, selected: isSelected(key), onTap: () => onChanged(key)),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Nhóm nút chọn, có nhãn ở trên, tự xuống dòng khi hết chỗ. Chọn được nhiều thì dùng [ChoiceGroup.many].
 class ChoiceGroup<T> extends StatelessWidget {
-  const ChoiceGroup({super.key, required this.label, required this.options, required this.selected, required this.onChanged});
+  ChoiceGroup({super.key, required this.label, required this.options, required T? selected, required this.onChanged, this.error}) : selected = {?selected};
+  const ChoiceGroup.many({super.key, required this.label, required this.options, required this.selected, required this.onChanged, this.error});
 
   final String label;
   final Map<T, String> options;
-  final T? selected;
+  final Set<T> selected;
   final ValueChanged<T> onChanged;
+  final String? error;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -231,8 +274,9 @@ class ChoiceGroup<T> extends StatelessWidget {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [for (final MapEntry(:key, :value) in options.entries) ChoicePill(value, selected: key == selected, onTap: () => onChanged(key))],
+          children: [for (final MapEntry(:key, :value) in options.entries) ChoicePill(value, selected: selected.contains(key), onTap: () => onChanged(key))],
         ),
+        if (error != null) FieldError(error!),
       ],
     ),
   );
@@ -240,9 +284,10 @@ class ChoiceGroup<T> extends StatelessWidget {
 
 /// Nhãn bên trái, nút điều chỉnh bên phải; chữ to thì nút xuống dòng dưới.
 class SettingLine extends StatelessWidget {
-  const SettingLine({super.key, required this.label, required this.child});
+  const SettingLine({super.key, required this.label, required this.child, this.labelStyle});
 
   final String label;
+  final TextStyle? labelStyle;
   final Widget child;
 
   @override
@@ -252,7 +297,7 @@ class SettingLine extends StatelessWidget {
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
-      children: [Text(label, style: AppText.label), child],
+      children: [Text(label, style: labelStyle ?? AppText.label), child],
     ),
   );
 }
@@ -338,7 +383,7 @@ class SegmentedTabs extends StatelessWidget {
 
 /// Nút trừ, số, nút cộng. [onMinus] là null thì nút trừ bị khóa.
 class QuantityStepper extends StatelessWidget {
-  const QuantityStepper({super.key, required this.value, required this.onMinus, required this.onPlus, this.minusLabel = 'Giảm', this.plusLabel = 'Tăng', this.minValueWidth = 72});
+  const QuantityStepper({super.key, required this.value, required this.onMinus, required this.onPlus, this.minusLabel = 'Giảm', this.plusLabel = 'Tăng', this.minValueWidth = 72, this.onValue, this.valueLabel});
 
   final String value;
   final VoidCallback? onMinus;
@@ -346,6 +391,10 @@ class QuantityStepper extends StatelessWidget {
   final String minusLabel;
   final String plusLabel;
   final double minValueWidth;
+
+  /// Bấm vào số để nhập cách khác, ví dụ mở lịch. [valueLabel] nói cho trình đọc màn hình biết bấm để làm gì.
+  final VoidCallback? onValue;
+  final String? valueLabel;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -355,13 +404,106 @@ class QuantityStepper extends StatelessWidget {
       Flexible(
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: minValueWidth),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Semantics(liveRegion: true, child: Text(value, textAlign: TextAlign.center, style: AppText.value)),
-          ),
+          child: onValue == null
+              ? Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _text(AppColors.ink))
+              : MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    label: valueLabel,
+                    child: InkWell(
+                      onTap: onValue,
+                      borderRadius: BorderRadius.circular(AppRadius.field),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: kMinTouch),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Center(widthFactor: 1, heightFactor: 1, child: _text(AppColors.green)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
         ),
       ),
       AppIconButton(icon: LucideIcons.plus, label: plusLabel, onPressed: onPlus, bordered: true, size: 20),
     ],
+  );
+
+  Widget _text(Color color) => Semantics(liveRegion: true, child: Text(value, textAlign: TextAlign.center, style: AppText.value.copyWith(color: color)));
+}
+
+/// Số lượng gõ được, có nút cộng trừ hai bên và đơn vị bấm để đổi.
+class AmountField extends StatelessWidget {
+  const AmountField({super.key, required this.controller, required this.unit, required this.onUnit, required this.onMinus, required this.onPlus, required this.onChanged, this.hasError = false});
+
+  final TextEditingController controller;
+  final String unit;
+  final VoidCallback onUnit;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+  final ValueChanged<String> onChanged;
+  final bool hasError;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3, // để cả ô số, đơn vị và hai nút còn nằm trên một dòng
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppIconButton(icon: LucideIcons.minus, label: 'Giảm số lượng', onPressed: onMinus, bordered: true, size: 20),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 72,
+          child: Semantics(
+            label: 'Số lượng',
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textInputAction: TextInputAction.done,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]')), LengthLimitingTextInputFormatter(11)],
+              textAlign: TextAlign.center,
+              style: AppText.value,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: AppColors.surface,
+                constraints: const BoxConstraints(minHeight: kMinTouch),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 13),
+                enabledBorder: _border(AppRadius.field, hasError ? AppColors.danger : AppColors.controlBorder),
+                focusedBorder: _border(AppRadius.field, hasError ? AppColors.danger : AppColors.green, 2),
+              ),
+            ),
+          ),
+        ),
+        Flexible(
+          child: Semantics(
+            button: true,
+            label: 'Đổi đơn vị, đang là $unit',
+            excludeSemantics: true,
+            onTap: onUnit,
+            child: InkWell(
+              onTap: onUnit,
+              borderRadius: BorderRadius.circular(AppRadius.field),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: kMinTouch, minWidth: kMinTouch),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(child: Text(unit, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.value.copyWith(color: AppColors.green))),
+                      const Icon(LucideIcons.chevronDown, size: 16, color: AppColors.green),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        AppIconButton(icon: LucideIcons.plus, label: 'Tăng số lượng', onPressed: onPlus, bordered: true, size: 20),
+      ],
+    ),
   );
 }

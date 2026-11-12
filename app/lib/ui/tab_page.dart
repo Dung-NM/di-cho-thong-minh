@@ -19,6 +19,29 @@ class TabPage extends StatelessWidget {
   );
 }
 
+/// Màn con có nút việc chính. Nút nằm trên bàn phím, còn thông báo nổi phía trên nút nên không che nhau.
+class ActionPage extends StatelessWidget {
+  const ActionPage({super.key, required this.header, required this.body, this.action, this.messenger});
+
+  final Widget header;
+  final Widget body;
+  final Widget? action;
+
+  /// Để hiện thông báo ngay trên màn này.
+  final GlobalKey<ScaffoldMessengerState>? messenger;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: ScaffoldMessenger(
+      key: messenger,
+      child: Scaffold(
+        body: Column(children: [header, Expanded(child: body)]),
+        bottomNavigationBar: action == null ? null : BottomAction(child: SafeArea(top: false, child: action!)),
+      ),
+    ),
+  );
+}
+
 /// Vùng ghim dưới cùng cho nút chính, luôn trong tầm ngón cái.
 class BottomAction extends StatelessWidget {
   const BottomAction({super.key, required this.child});

@@ -2,6 +2,7 @@ import express from 'express';
 import { fail } from './lib/errors.js';
 import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
+import * as fridge from './services/fridge.js';
 import * as households from './services/households.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
@@ -71,6 +72,31 @@ export function routes() {
     await households.removeMember(req.user, req.household, req.params.id);
     await me(req, res);
   });
+  r.put('/household/warn-days', async (req, res) => {
+    await households.setWarnDays(req.user, req.household, req.body);
+    await me(req, res);
+  });
+
+  // Mỗi thay đổi trả về cả tủ để app luôn khớp với máy chủ.
+  const whole = async (req, res, more, status) => send(res, { ...(await fridge.forFridge(req.household)), ...more }, status);
+  r.get('/household/fridge', (req, res) => whole(req, res));
+  r.post('/household/fridge', async (req, res) => {
+    await fridge.store(req.user, req.household, req.body);
+    await whole(req, res, {}, 201);
+  });
+  r.put('/household/fridge/:id', async (req, res) => {
+    await fridge.update(req.household, req.params.id, req.body);
+    await whole(req, res);
+  });
+  r.post('/household/fridge/:id/out', async (req, res) => {
+    const { undoId } = await fridge.takeOut(req.user, req.household, req.params.id, req.body);
+    await whole(req, res, { undoId });
+  });
+  r.post('/household/fridge/undo/:id', async (req, res) => {
+    await fridge.undoTakeOut(req.household, req.params.id);
+    await whole(req, res);
+  });
+
   r.get('/household/catalog', async (req, res) => send(res, await catalog.forHousehold(req.household)));
   r.post('/household/foods', async (req, res) => {
     const out = await catalog.addPrivateFood(req.user, req.household, req.body);

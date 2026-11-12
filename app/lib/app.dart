@@ -2,11 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/dates.dart';
+import 'data/fridge.dart';
 import 'data/session.dart';
 import 'features/account/join_page.dart';
 import 'features/account/login_page.dart';
 import 'features/family_tab.dart';
-import 'features/fridge_tab.dart';
+import 'features/fridge/fridge_tab.dart';
 import 'features/meals_tab.dart';
 import 'features/offline_page.dart';
 import 'features/shopping_tab.dart';
@@ -15,12 +17,12 @@ import 'ui/overlays.dart';
 import 'ui/theme.dart';
 
 class DiChoApp extends StatefulWidget {
-  const DiChoApp({super.key, required this.session, this.today});
+  const DiChoApp({super.key, required this.session, this.now = DateTime.now});
 
   final Session session;
 
-  /// Cố định "hôm nay" khi kiểm thử.
-  final DateTime? today;
+  /// Đồng hồ của máy; kiểm thử thay bằng giờ cố định.
+  final DateTime Function() now;
 
   @override
   State<DiChoApp> createState() => _DiChoAppState();
@@ -65,16 +67,16 @@ class _DiChoAppState extends State<DiChoApp> {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     home: AnnotatedRegion<SystemUiOverlayStyle>(
       value: kSystemBars,
-      child: _RootPage(session: widget.session, today: widget.today),
+      child: _RootPage(session: widget.session, now: widget.now),
     ),
   );
 }
 
 class _RootPage extends StatelessWidget {
-  const _RootPage({required this.session, this.today});
+  const _RootPage({required this.session, required this.now});
 
   final Session session;
-  final DateTime? today;
+  final DateTime Function() now;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -83,17 +85,17 @@ class _RootPage extends StatelessWidget {
       Stage.starting || Stage.offline => WaitingPage(session: session),
       Stage.signedOut => LoginPage(session: session),
       Stage.noHousehold => JoinPage(session: session),
-      Stage.ready => HomeShell(session: session, today: today),
+      Stage.ready => HomeShell(session: session, now: now),
     },
   );
 }
 
 /// Bốn tab chính. Mỗi tab giữ nguyên trạng thái khi chuyển qua lại.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.session, this.today});
+  const HomeShell({super.key, required this.session, required this.now});
 
   final Session session;
-  final DateTime? today;
+  final DateTime Function() now;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -109,20 +111,46 @@ class _HomeShellState extends State<HomeShell> {
 
   // Mỗi tab một nơi hiện thông báo, để thông báo nằm đúng tab và không che nút chính.
   final _messengers = [for (final _ in _items) GlobalKey<ScaffoldMessengerState>()];
+  late final _today = Today(widget.now);
+  late final _fridge = FridgeStore(widget.session.api, onLeftHousehold: widget.session.refreshQuietly);
+  late final AppLifecycleListener _lifecycle;
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
+    _fridge.loadQuietly();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _today.check();
+        _fridge.loadQuietly();
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final notice = mounted ? widget.session.takeNotice() : null;
       if (notice != null) showToastOn(_messengers.first.currentState!, notice);
     });
   }
 
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _fridge.dispose();
+    _today.dispose();
+    super.dispose();
+  }
+
   void _select(int index) {
     setState(() => _index = index);
-    if (index == 3) widget.session.refreshQuietly(); // người khác có thể vừa chấp nhận lời mời
+    // Người khác trong nhà có thể vừa đổi gì đó.
+    if (index == 1) _refreshFridge().ignore();
+    if (index == 3) widget.session.refreshQuietly();
+  }
+
+  /// Ngưỡng nhắc hạn nằm trong dữ liệu gia đình nên lấy lại cả hai.
+  Future<void> _refreshFridge() async {
+    widget.session.refreshQuietly().ignore();
+    await _fridge.load();
   }
 
   @override
@@ -133,17 +161,25 @@ class _HomeShellState extends State<HomeShell> {
       if (!didPop) _select(0);
     },
     child: Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: [
-          for (final (i, tab) in [
-            const ShoppingTab(),
-            const FridgeTab(),
-            MealsTab(today: widget.today ?? DateTime.now()),
-            FamilyTab(session: widget.session),
-          ].indexed)
-            ScaffoldMessenger(key: _messengers[i], child: tab),
-        ],
+      body: ValueListenableBuilder(
+        valueListenable: _today,
+        builder: (context, today, _) => IndexedStack(
+          index: _index,
+          children: [
+            for (final (i, tab) in [
+              const ShoppingTab(),
+              ListenableBuilder(
+                listenable: widget.session,
+                builder: (context, _) => widget.session.stage != Stage.ready
+                    ? const SizedBox() // đang chuyển sang màn khác
+                    : FridgeTab(store: _fridge, today: today, warnDays: widget.session.household.warnDays, onRefresh: _refreshFridge),
+              ),
+              MealsTab(today: today),
+              FamilyTab(session: widget.session),
+            ].indexed)
+              ScaffoldMessenger(key: _messengers[i], child: tab),
+          ],
+        ),
       ),
       bottomNavigationBar: AppBottomNav(items: _items, index: _index, onChanged: _select),
     ),

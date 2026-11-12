@@ -121,4 +121,45 @@ void main() {
     await settleImages(tester);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/bo_thanh_phan.png'));
   });
+
+  testWidgets('ảnh tủ lạnh có đồ, lọc, sửa món, lấy ra', (tester) async {
+    usePhone(tester);
+    await openFridge(tester, fridgeServer());
+    await shot(tester, 'tu_co_do');
+    await tester.tap(find.byTooltip('Lọc'));
+    await shot(tester, 'loc_tu');
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thịt bò thăn'));
+    await shot(tester, 'sua_mon');
+    await tester.tap(find.text('T3 29/12'));
+    await shot(tester, 'chon_han');
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lấy ra khỏi tủ'));
+    await shot(tester, 'lay_ra');
+    await tester.tap(find.text('Đã dùng'));
+    await shot(tester, 'hoan_tac');
+  });
+
+  testWidgets('ảnh cất đồ vào tủ, thêm món mới', (tester) async {
+    usePhone(tester);
+    await openFridge(tester, fridgeServer(fridge: fridgeJson()));
+    await tester.tap(find.text('Cất đồ vào tủ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Thêm Thịt bò thăn'));
+    await shot(tester, 'cat_vao_tu');
+    await tester.enterText(find.byType(TextField).hitTestable(), 'rau dền');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm “Rau dền”'));
+    await shot(tester, 'them_mon_moi');
+  });
+
+  testWidgets('ảnh ngưỡng nhắc hạn', (tester) async {
+    usePhone(tester);
+    await openApp(tester);
+    await openTab(tester, 'Gia đình');
+    await tapVisible(tester, find.text('Nhắc hết hạn'));
+    await shot(tester, 'nhac_het_han');
+  });
 }

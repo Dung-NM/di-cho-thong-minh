@@ -23,6 +23,13 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: AppColors.ground,
     splashFactory: InkRipple.splashFactory,
     textTheme: TextTheme(bodyLarge: AppText.body, bodyMedium: AppText.body, bodySmall: AppText.small, titleLarge: AppText.pageTitle, labelLarge: AppText.button),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: AppColors.surface,
+      headerForegroundColor: AppColors.ink,
+      headerHeadlineStyle: AppText.tabTitle,
+      headerHelpStyle: AppText.small,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
+    ),
     textSelectionTheme: const TextSelectionThemeData(cursorColor: AppColors.green, selectionHandleColor: AppColors.green),
   );
 }

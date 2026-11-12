@@ -1,7 +1,7 @@
 // Gia đình (FR-02, BR-06): tạo, mời, chấp nhận, xóa thành viên.
 import { one, query, tx } from '../db/index.js';
 import { fail } from '../lib/errors.js';
-import { readEmail, readId, readText } from '../lib/input.js';
+import { readEmail, readId, readInt, readText } from '../lib/input.js';
 
 const MAX_PENDING = 20;
 const isUnique = (e) => e.code === '23505';
@@ -52,6 +52,12 @@ export async function createHousehold(user, body) {
 
 function mustOwn(user, household) {
   if (household.owner_id !== user.id) fail(403, 'not_owner', 'Chỉ chủ hộ làm được việc này');
+}
+
+/** BR-04: còn từ 0 đến chừng này ngày là sắp hết hạn. */
+export async function setWarnDays(user, household, body) {
+  mustOwn(user, household);
+  await query('UPDATE households SET warn_days = $2 WHERE id = $1', [household.id, readInt(body, 'warnDays', 1, 14, 'Chọn từ 1 đến 14 ngày')]);
 }
 
 export async function invite(user, household, body) {

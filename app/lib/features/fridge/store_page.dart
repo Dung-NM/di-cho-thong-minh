@@ -1,0 +1,231 @@
+import 'package:lucide_flutter/lucide_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../data/dates.dart';
+import '../../data/fridge.dart';
+import '../../data/text.dart';
+import '../../ui/buttons.dart';
+import '../../ui/form.dart';
+import '../../ui/headers.dart';
+import '../../ui/inputs.dart';
+import '../../ui/overlays.dart';
+import '../../ui/panels.dart';
+import '../../ui/tab_page.dart';
+import '../../ui/tokens.dart';
+import 'food_tile.dart';
+import 'new_food_sheet.dart';
+
+/// Cất nhiều món một lần (FR-20). Trả về câu báo khi đã cất.
+class StorePage extends StatefulWidget {
+  const StorePage({super.key, required this.store, required this.today});
+
+  final FridgeStore store;
+  final DateTime today;
+
+  @override
+  State<StorePage> createState() => _StorePageState();
+}
+
+class _StorePageState extends State<StorePage> with FormSubmit {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _query = TextEditingController();
+  final _scroll = ScrollController();
+
+  /// Null là mục Hay mua.
+  int? _category;
+  final _picks = <int, Portion>{};
+
+  /// Còn nguyên các món đã chọn thì gửi lại cùng một mã.
+  String _requestId = newRequestId();
+
+  Fridge get _fridge => widget.store.fridge!;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _pick(Food food, Portion portion, double? quantity) => setState(() {
+    quantity == null ? _picks.remove(food.id) : _picks[food.id] = (quantity: quantity, unitId: portion.unitId, place: portion.place);
+    _requestId = newRequestId();
+    formError = null;
+  });
+
+  Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final count = _picks.length;
+    await submit({}, () async {
+      await widget.store.store(_picks, _requestId);
+      if (mounted) Navigator.of(context).pop('Đã cất $count món vào tủ');
+    });
+    if (!mounted || formError == null) return;
+    // Món vừa bị ẩn khỏi danh mục thì bỏ khỏi phần đã chọn, giữ lại các món còn lại.
+    final open = {for (final f in _fridge.catalog.foods) if (!f.hidden) f.id};
+    if (_picks.keys.any((id) => !open.contains(id))) {
+      setState(() {
+        _picks.removeWhere((id, _) => !open.contains(id));
+        _requestId = newRequestId();
+      });
+    }
+    if (_scroll.hasClients) _scroll.jumpTo(0); // lỗi hiện ở đầu danh sách
+  }
+
+  Future<void> _addNew(String name) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final added = await showAppSheet<({Food food, bool existed})>(
+      context,
+      title: 'Thêm $name',
+      child: NewFoodSheet(store: widget.store, name: name, categoryId: _category),
+    );
+    if (added == null || !mounted) return;
+    final (:food, :existed) = added;
+    _query.clear();
+    _category = food.categoryId;
+    final start = _fridge.startOf(food);
+    _pick(food, start, _picks[food.id]?.quantity ?? start.quantity);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    showToastOn(_messenger.currentState!, existed ? '${food.name} đã có sẵn, đã chọn cho bạn' : 'Đã thêm ${food.name}, chỉ nhà mình thấy');
+  }
+
+  Future<void> _askLeave() async {
+    final leave = await confirmSheet(
+      context,
+      title: 'Bỏ các món đã chọn?',
+      message: 'Bạn đã chọn ${_picks.length} món mà chưa cất vào tủ.',
+      confirm: 'Bỏ và quay lại',
+      cancel: 'Chọn tiếp',
+      danger: true,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
+  /// Món vừa thêm đứng đầu loại của nó để thấy ngay.
+  List<Food> _foods() {
+    final c = _fridge.catalog;
+    if (plain(_query.text).isNotEmpty) return [for (final f in c.search(_query.text)) if (!f.hidden) f];
+    if (_category == null) return _fridge.usual;
+    final list = [for (final f in c.foods) if (!f.hidden && f.categoryId == _category) f];
+    return [...list.where((f) => f.isPrivate), ...list.where((f) => !f.isPrivate)];
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: _picks.isEmpty || busy,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _askLeave();
+    },
+    child: ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) {
+        final foods = _foods();
+        final text = _query.text.trim();
+        final searching = plain(text).isNotEmpty;
+        final name = text.isEmpty ? '' : text.characters.first.toUpperCase() + text.characters.skip(1).string;
+        return ActionPage(
+          messenger: _messenger,
+          header: const PageHeader('Cất đồ vào tủ'),
+          action: PrimaryButton(
+            _picks.isEmpty ? 'Chạm vào món để chọn' : 'Cất ${_picks.length} món vào tủ',
+            busy: busy,
+            onPressed: _picks.isEmpty ? null : _save,
+          ),
+          body: CustomScrollView(
+            controller: _scroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    children: [
+                      ...formErrorBox,
+                      SearchField(hint: 'Tìm món', controller: _query, onChanged: (_) => setState(() {})),
+                    ],
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: ChoiceRow<int?>(
+                  options: {null: 'Hay mua', for (final c in _fridge.catalog.categories) if (!c.hidden) c.id: c.name},
+                  isSelected: (id) => !searching && id == _category,
+                  onChanged: (id) => setState(() {
+                    _query.clear();
+                    _category = id;
+                  }),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              if (foods.isNotEmpty) SliverPanel(count: foods.length, itemBuilder: (_, i) => _row(foods[i])) else SliverToBoxAdapter(child: _nothing(searching ? text : null)),
+              if (searching && !foods.any((f) => plain(f.name) == plain(text)))
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: SecondaryButton('Thêm “$name”', icon: LucideIcons.plus, color: AppColors.green, onPressed: () => _addNew(name)),
+                  ),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+
+  Widget _nothing(String? text) => Padding(
+    padding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
+    child: Column(
+      children: [
+        Text(text == null ? 'Loại này chưa có món nào' : 'Không có “$text”', textAlign: TextAlign.center, style: AppText.sheetTitle),
+        const SizedBox(height: 12),
+        Text(
+          text == null ? 'Gõ tên món vào ô tìm để thêm món mới.' : 'Danh mục chưa có món này. Bạn thêm được ngay, chỉ nhà mình thấy.',
+          textAlign: TextAlign.center,
+          style: AppText.body.copyWith(color: AppColors.muted),
+        ),
+      ],
+    ),
+  );
+
+  Widget _row(Food food) {
+    final c = _fridge.catalog;
+    final picked = _picks[food.id];
+    final start = picked ?? _fridge.startOf(food);
+    final unit = c.unitOf(start.unitId);
+    final life = c.shelfLifeOf(food);
+    final expiry = estimateExpiry(life, start.place, widget.today);
+    final hint = expiry != null
+        ? 'hạn ${dateNear(expiry, widget.today)} ước tính'
+        : life.needsExpiry
+        ? 'chưa có gợi ý hạn'
+        : 'không cần hạn';
+    final stepper = picked == null
+        ? null
+        : QuantityStepper(
+            value: '${formatNumber(picked.quantity)} ${unit.name}',
+            minValueWidth: 58,
+            minusLabel: 'Giảm ${food.name}',
+            plusLabel: 'Tăng ${food.name}',
+            onMinus: () => _pick(food, picked, unit.down(picked.quantity)), // hết nấc thì bỏ chọn
+            onPlus: () => _pick(food, picked, unit.up(picked.quantity)),
+          );
+    // Chữ to hoặc máy hẹp thì nút cộng trừ xuống dòng dưới, nhường chỗ cho tên món.
+    final tight = MediaQuery.textScalerOf(context).scale(10) > 11.5 || MediaQuery.sizeOf(context).width < 360;
+    void add() => _pick(food, start, start.quantity);
+    return ListRow(
+      leading: CatalogTile(c, food),
+      title: food.name,
+      subtitle: '${start.place.label} · $hint',
+      selected: picked != null,
+      onTap: picked == null ? add : null,
+      trailing: picked == null
+          ? AppIconButton.add(label: 'Thêm ${food.name}', onPressed: add)
+          : tight
+          ? null
+          : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 190), child: stepper),
+      below: tight && stepper != null ? Align(alignment: Alignment.centerRight, child: stepper) : null,
+    );
+  }
+}

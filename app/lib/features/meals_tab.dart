@@ -1,6 +1,7 @@
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/dates.dart';
 import '../ui/buttons.dart';
 import '../ui/inputs.dart';
 import '../ui/panels.dart';
@@ -11,9 +12,6 @@ import 'not_ready.dart';
 
 /// Bảy ngày của trang thứ [page]; trang 0 bắt đầu từ hôm nay để không mở ra toàn ngày đã qua.
 List<DateTime> planDays(DateTime today, int page) => [for (var i = 0; i < 7; i++) DateTime(today.year, today.month, today.day + page * 7 + i)];
-
-String shortDate(DateTime d) => '${d.day}/${d.month}';
-String weekdayShort(DateTime d) => d.weekday == DateTime.sunday ? 'CN' : 'T${d.weekday + 1}';
 
 class MealsTab extends StatefulWidget {
   const MealsTab({super.key, required this.today});

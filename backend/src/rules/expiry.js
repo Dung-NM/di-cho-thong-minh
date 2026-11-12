@@ -9,6 +9,14 @@ const parse = (ymd) => {
   return t;
 };
 
+export const isDate = (v) => {
+  try {
+    return typeof v === 'string' && parse(v) !== null;
+  } catch {
+    return false;
+  }
+};
+
 export const addDays = (ymd, n) => new Date(parse(ymd) + n * DAY).toISOString().slice(0, 10);
 export const daysBetween = (from, to) => Math.round((parse(to) - parse(from)) / DAY);
 

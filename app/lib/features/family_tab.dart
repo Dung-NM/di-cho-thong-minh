@@ -13,7 +13,6 @@ import '../ui/tab_page.dart';
 import '../ui/tokens.dart';
 import 'account/sign_out.dart';
 import 'catalog/catalog_page.dart';
-import 'not_ready.dart';
 
 class FamilyTab extends StatelessWidget {
   const FamilyTab({super.key, required this.session});
@@ -45,6 +44,11 @@ class FamilyTab extends StatelessWidget {
   Future<void> _invite(BuildContext context) async {
     final sent = await showAppSheet<bool>(context, title: 'Mời thành viên', child: _InviteForm(session: session));
     if (sent == true && context.mounted) showToast(context, 'Đã gửi lời mời');
+  }
+
+  Future<void> _warnDays(BuildContext context, int days) async {
+    final saved = await showAppSheet<int>(context, title: 'Nhắc hết hạn', child: _WarnDaysForm(session: session, days: days));
+    if (saved != null && context.mounted) showToast(context, 'Đã đổi thành nhắc trước $saved ngày');
   }
 
   @override
@@ -99,9 +103,9 @@ class FamilyTab extends StatelessWidget {
                   ListRow(
                     leading: const _RowIcon(LucideIcons.bell),
                     title: 'Nhắc hết hạn',
-                    subtitle: 'Trước ${h.warnDays} ngày',
-                    showChevron: true,
-                    onTap: notReady(context, 'Nhắc hết hạn'),
+                    subtitle: h.isOwner ? 'Trước ${h.warnDays} ngày' : 'Trước ${h.warnDays} ngày, chủ hộ đổi được',
+                    showChevron: h.isOwner,
+                    onTap: h.isOwner ? () => _warnDays(context, h.warnDays) : null,
                   ),
                   if (session.me.isAdmin)
                     ListRow(
@@ -165,6 +169,48 @@ class _InviteFormState extends State<_InviteForm> with FormSubmit {
       Text('Họ cần có tài khoản và bấm chấp nhận thì mới vào gia đình.', style: AppText.small),
       const SizedBox(height: 16),
       PrimaryButton('Gửi lời mời', busy: busy, onPressed: _send),
+    ],
+  );
+}
+
+/// BR-04: từ 1 đến 14 ngày, chỉ chủ hộ đổi được.
+class _WarnDaysForm extends StatefulWidget {
+  const _WarnDaysForm({required this.session, required this.days});
+
+  final Session session;
+  final int days;
+
+  @override
+  State<_WarnDaysForm> createState() => _WarnDaysFormState();
+}
+
+class _WarnDaysFormState extends State<_WarnDaysForm> with FormSubmit {
+  late int _days = widget.days;
+
+  Future<void> _save() => submit({}, () async {
+    await widget.session.setWarnDays(_days);
+    if (mounted) Navigator.of(context).pop(_days);
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ...formErrorBox,
+      SettingLine(
+        label: 'Nhắc trước',
+        child: QuantityStepper(
+          value: '$_days ngày',
+          minusLabel: 'Giảm số ngày',
+          plusLabel: 'Tăng số ngày',
+          onMinus: _days > 1 ? () => setState(() => _days--) : null,
+          onPlus: _days < 14 ? () => setState(() => _days++) : null,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text('Món còn từ 0 đến $_days ngày nằm ở nhóm Sắp hết hạn trong tủ của cả nhà. Chọn từ 1 đến 14 ngày.', style: AppText.small),
+      const SizedBox(height: 16),
+      PrimaryButton('Lưu', busy: busy, onPressed: _save),
     ],
   );
 }

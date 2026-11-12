@@ -119,6 +119,8 @@ class Food extends CatalogEntry {
     : art = j['art'] as String?,
       categoryId = j['categoryId'] as int,
       unitId = j['unitId'] as int,
+      place = Place.values.byName(j['location'] as String),
+      isPrivate = j['isPrivate'] as bool,
       own = j['own'] == null ? null : ShelfLife.fromJson(j['own'] as Json),
       conversions = {
         for (final c in (j['conversions'] as List).cast<Json>())
@@ -128,6 +130,12 @@ class Food extends CatalogEntry {
   final String? art;
   final int categoryId;
   final int unitId;
+
+  /// Nơi hay cất.
+  final Place place;
+
+  /// Món riêng của nhà, nhà khác không thấy (BR-14).
+  final bool isPrivate;
 
   /// Số ngày bảo quản riêng, null là theo loại.
   final ShelfLife? own;
@@ -151,6 +159,11 @@ class Catalog {
 
   Unit unitOf(int id) => units.firstWhere((u) => u.id == id);
   Category categoryOf(int id) => categories.firstWhere((c) => c.id == id);
+
+  /// Số ngày bảo quản đang áp dụng cho món: đặt riêng, không thì theo loại.
+  ShelfLife shelfLifeOf(Food f) => f.own ?? categoryOf(f.categoryId).shelfLife;
+
+  Food foodOf(int id) => foods.firstWhere((f) => f.id == id);
 
   List<Food> search(String text) {
     final q = plain(text);

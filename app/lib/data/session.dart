@@ -116,6 +116,7 @@ class Session extends ChangeNotifier {
   Future<void> declineInvite(ReceivedInvite i) => _change(() => _api.post('/invites/${i.id}/decline'));
   Future<void> invite(String email) => _change(() => _api.post('/household/invites', {'email': email}));
   Future<void> cancelInvite(PendingInvite p) => _change(() => _api.delete('/household/invites/${p.id}'));
+  Future<void> setWarnDays(int days) => _change(() => _api.put('/household/warn-days', {'warnDays': days}));
   Future<void> removeMember(Member m) => _change(() => _api.delete('/household/members/${m.id}'));
 
   Future<void> _change(Future<Object?> Function() send, {String Function(Household)? entered}) async {

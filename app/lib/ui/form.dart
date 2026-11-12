@@ -54,9 +54,10 @@ mixin FormSubmit<T extends StatefulWidget> on State<T> {
 
 /// Màn biểu mẫu: đầu trang, nội dung cuộn được, nút chính luôn nằm trên bàn phím.
 class FormPage extends StatelessWidget {
-  const FormPage({super.key, required this.title, required this.children, required this.action, this.controller});
+  const FormPage({super.key, required this.title, this.subtitle, required this.children, required this.action, this.controller});
 
   final String title;
+  final String? subtitle;
   final List<Widget> children;
   final Widget action;
   final ScrollController? controller;
@@ -65,7 +66,7 @@ class FormPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: Column(
       children: [
-        PageHeader(title),
+        PageHeader(title, subtitle: subtitle),
         Expanded(
           child: AutofillGroup(
             child: ListView(controller: controller, padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: children),

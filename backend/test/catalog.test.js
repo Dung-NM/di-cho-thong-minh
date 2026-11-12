@@ -113,12 +113,13 @@ test('BR-08: đang được dùng thì không xóa được, chỉ ẩn; hiện 
   let c = await catalog();
   const beef = byName(c.foods, 'Thịt bò thăn'), kg = byName(c.units, 'kg'), meat = byName(c.categories, 'Thịt');
   const { household_id: h } = await one('SELECT household_id FROM household_members WHERE user_id = $1', [lan.id]);
-  await query("INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location) VALUES ($1, $2, 200, $3, 'cool')", [h, beef.id, beef.unitId]);
+  await query("INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location, stored_on) VALUES ($1, $2, 200, $3, 'cool', CURRENT_DATE)", [h, beef.id, beef.unitId]);
   c = await catalog();
   assert.ok(byName(c.foods, beef.name).inUse && byName(c.units, 'kg').inUse && byName(c.categories, 'Thịt').inUse);
   for (const p of [`foods/${beef.id}`, `units/${kg.id}`, `categories/${meat.id}`]) expectError(await ad('DELETE', `/admin/${p}`), 409, 'in_use');
   ok(await ad('PUT', `/admin/foods/${beef.id}/hidden`, { hidden: true }));
-  assert.equal(byName((await seen(lan)).foods, beef.name), undefined, 'ẩn rồi thì không chọn được nữa');
+  assert.equal(byName((await seen(lan)).foods, beef.name).hidden, true, 'tủ đang có nên vẫn đọc được tên, có đánh dấu ẩn');
+  assert.equal(byName((await seen(homeB)).foods, beef.name), undefined, 'nhà không có món này thì không thấy nữa');
   assert.ok(await one('SELECT 1 FROM fridge_items WHERE food_id = $1', [beef.id]), 'đồ trong tủ còn nguyên');
   ok(await ad('PUT', `/admin/foods/${beef.id}/hidden`, { hidden: false }));
   assert.ok(byName((await seen(lan)).foods, beef.name));

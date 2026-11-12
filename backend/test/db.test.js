@@ -69,13 +69,13 @@ test('BR-14: món riêng trùng tên được giữa hai nhà, không trùng tro
 });
 
 test('BR-08: không xóa được đơn vị và thực phẩm đang dùng', async () => {
-  await query("INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location) VALUES ($1, $2, 200, $3, 'cool')", [h, food, unit]);
+  await query("INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location, stored_on) VALUES ($1, $2, 200, $3, 'cool', CURRENT_DATE)", [h, food, unit]);
   await rejects('DELETE FROM units WHERE id = $1', [unit], FK);
   await rejects('DELETE FROM foods WHERE id = $1', [food], FK);
 });
 
 test('đồ trong tủ: số lượng dương, có hạn thì phải có nguồn gốc của hạn', async () => {
-  const sql = "INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location, expires_on, expiry_source) VALUES ($1, $2, $3, $4, 'cool', $5, $6) RETURNING expires_on, quantity";
+  const sql = "INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location, stored_on, expires_on, expiry_source) VALUES ($1, $2, $3, $4, 'cool', CURRENT_DATE, $5, $6) RETURNING expires_on, quantity";
   await rejects(sql, [h, food, 0, unit, null, null], CHECK);
   await rejects(sql, [h, food, 1, unit, '2026-12-30', null], CHECK);
   assert.deepEqual(await one(sql, [h, food, 1.5, unit, '2026-12-30', 'estimated']), { expires_on: '2026-12-30', quantity: 1.5 });
@@ -96,7 +96,7 @@ test('BR-11: mỗi người chỉ có một thông báo mỗi ngày', async () =
 test('xóa gia đình thì dọn sạch dữ liệu của gia đình đó, danh mục chung còn nguyên', async () => {
   const hx = await id("INSERT INTO households (name, owner_id) VALUES ('Tạm', $1) RETURNING id", [u]);
   const f = await id("INSERT INTO foods (name, category_id, unit_id, household_id) VALUES ('Riêng', $1, $2, $3) RETURNING id", [cat, unit, hx]);
-  await query("INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location) VALUES ($1, $2, 1, $3, 'cool')", [hx, f, unit]);
+  await query("INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location, stored_on) VALUES ($1, $2, 1, $3, 'cool', CURRENT_DATE)", [hx, f, unit]);
   const l = await id("INSERT INTO shopping_lists (household_id, name, starts_on, ends_on) VALUES ($1, 'x', '2026-12-27', '2026-12-27') RETURNING id", [hx]);
   await query('INSERT INTO shopping_items (list_id, food_id, quantity, unit_id) VALUES ($1, $2, 1, $3)', [l, f, unit]);
   await query('DELETE FROM households WHERE id = $1', [hx]);
@@ -124,7 +124,7 @@ test('tắt máy chủ mở lại thì dữ liệu còn, cấu trúc không dự
   };
   try {
     run("await query(\"INSERT INTO categories (name) VALUES ('Còn đây')\")");
-    assert.equal(run("console.log((await query('SELECT name FROM categories ORDER BY id DESC'))[0].name, (await query('SELECT name FROM categories')).length, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 8 3');
+    assert.equal(run("console.log((await query('SELECT name FROM categories ORDER BY id DESC'))[0].name, (await query('SELECT name FROM categories')).length, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 8 4');
     const second = run("const e = await import('node:child_process'); const r = e.spawnSync(process.execPath, ['scripts/admin.js', 'a@example.com'], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: '', DATA_DIR: process.env.T } }); console.log(r.status, r.stderr)");
     assert.match(second, /^1 .*đang được mở bởi tiến trình/, 'hai tiến trình không được cùng mở một cơ sở dữ liệu');
   } finally {

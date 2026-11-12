@@ -29,10 +29,16 @@ class Panel extends StatelessWidget {
 
 /// Một dòng trong [Panel]: hình, tên, ghi chú, phần bên phải.
 class ListRow extends StatelessWidget {
-  const ListRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.onTap, this.showChevron = false, this.selected = false});
+  const ListRow({super.key, required this.title, this.subtitle, this.leading, this.detail, this.below, this.trailing, this.onTap, this.showChevron = false, this.selected = false});
 
   final String title;
   final String? subtitle;
+
+  /// Thay cho [subtitle] khi ghi chú có nhiều màu.
+  final Widget? detail;
+
+  /// Phần nằm dưới cả dòng, ví dụ nút cộng trừ khi chữ to không đủ chỗ bên phải.
+  final Widget? below;
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -48,8 +54,9 @@ class ListRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
+          child: _stack(
+            Row(
+              children: [
               if (leading != null) ...[leading!, const SizedBox(width: 12)],
               Expanded(
                 child: Column(
@@ -58,12 +65,49 @@ class ListRow extends StatelessWidget {
                   children: [
                     Text(title, style: AppText.rowTitle),
                     if (subtitle != null) ...[const SizedBox(height: 2), Text(subtitle!, style: AppText.small)],
+                    if (detail != null) ...[const SizedBox(height: 2), detail!],
                   ],
                 ),
               ),
               if (trailing != null) ...[const SizedBox(width: 8), trailing!],
               if (showChevron) ...[const SizedBox(width: 8), const Icon(LucideIcons.chevronRight, size: 20, color: AppColors.chevron)],
             ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _stack(Widget row) => below == null ? row : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [row, const SizedBox(height: 8), below!]);
+}
+
+/// Như [Panel] nhưng chỉ dựng những dòng đang thấy, dùng cho danh sách có thể rất dài.
+class SliverPanel extends StatelessWidget {
+  const SliverPanel({super.key, required this.count, required this.itemBuilder});
+
+  final int count;
+  final IndexedWidgetBuilder itemBuilder;
+
+  static const _corner = Radius.circular(AppRadius.panel);
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    sliver: DecoratedSliver(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(_corner),
+        border: Border.all(color: AppColors.panelBorder),
+      ),
+      sliver: SliverList.builder(
+        itemCount: count,
+        itemBuilder: (context, i) => ClipRRect(
+          borderRadius: BorderRadius.vertical(top: i == 0 ? _corner : Radius.zero, bottom: i == count - 1 ? _corner : Radius.zero),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.divider), itemBuilder(context, i)],
           ),
         ),
       ),
