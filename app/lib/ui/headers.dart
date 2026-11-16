@@ -73,7 +73,7 @@ class TabHeader extends StatelessWidget {
 
 /// Đầu trang của màn hình con. [canGoBack] tắt khi không có chỗ nào để quay lại.
 class PageHeader extends StatelessWidget {
-  const PageHeader(this.title, {super.key, this.subtitle, this.trailing, this.onBack, this.canGoBack = true});
+  const PageHeader(this.title, {super.key, this.subtitle, this.trailing, this.onBack, this.canGoBack = true, this.bottom});
 
   final String title;
   final String? subtitle;
@@ -81,13 +81,27 @@ class PageHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final bool canGoBack;
 
+  /// Phần nằm ngay dưới tiêu đề, cùng nền trắng; có nó thì đầu trang kết thúc bằng dải hoa văn.
+  final Widget? bottom;
+
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: AppColors.surface,
-    child: SafeArea(
+    child: bottom == null
+        ? _title(context)
+        : Column(
+            children: [
+              _title(context),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: bottom),
+              const PatternStrip(),
+            ],
+          ),
+  );
+
+  Widget _title(BuildContext context) => SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 8, 8, 12),
+        padding: EdgeInsets.fromLTRB(4, 8, 8, bottom == null ? 12 : 4),
         child: Row(
           children: [
             if (canGoBack)
@@ -112,6 +126,5 @@ class PageHeader extends StatelessWidget {
           ],
         ),
       ),
-    ),
   );
 }

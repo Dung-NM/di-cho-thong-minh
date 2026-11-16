@@ -29,6 +29,8 @@ abstract final class AppColors {
   static const warning = Color(0xFF8F4000);
   static const noteBackground = Color(0xFFFFF0DF);
   static const onNote = Color(0xFF7A3700);
+  static const goodBackground = Color(0xFFDDEDE2);
+  static const onGood = Color(0xFF0F4D2E);
   static const toastAction = Color(0xFFA9E0BE);
 
   /// Nền chữ cái đầu tên của từng thành viên.

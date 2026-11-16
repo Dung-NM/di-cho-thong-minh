@@ -17,6 +17,13 @@ export function toBase(quantity, unit, conversions = []) {
   return { quantity: round3(quantity), base: `unit:${unit.id}` };
 }
 
+/** Đổi một lượng sang đơn vị khác của cùng món. Null khi không quy đổi được (BR-02). */
+export function convert(quantity, from, to, conversions = []) {
+  if (from.id === to.id) return round3(quantity);
+  const a = toBase(quantity, from, conversions), b = toBase(1, to, conversions);
+  return a.base === b.base ? round3(a.quantity / b.quantity) : null;
+}
+
 /**
  * Gộp các dòng cùng món quy đổi được, giữ riêng các dòng không quy đổi được.
  * lines: [{ foodId, quantity, unit, conversions }] -> [{ foodId, quantity, base }]

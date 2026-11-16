@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/fridge.dart';
+import '../../data/home_store.dart';
 import '../../ui/buttons.dart';
 import '../../ui/form.dart';
 import '../../ui/inputs.dart';
@@ -10,7 +10,7 @@ import '../../ui/tokens.dart';
 class NewFoodSheet extends StatefulWidget {
   const NewFoodSheet({super.key, required this.store, required this.name, this.categoryId});
 
-  final FridgeStore store;
+  final HomeStore store;
   final String name;
 
   /// Loại đang xem lúc bấm thêm, nếu có.

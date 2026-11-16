@@ -4,6 +4,8 @@ import { fail } from '../lib/errors.js';
 import { readBool, readChoice, readDate, readId, readKey, readQuantity } from '../lib/input.js';
 import { estimateExpiry, today } from '../rules/expiry.js';
 import { forHousehold } from './catalog.js';
+import { once } from './once.js';
+import { allLists } from './shopping.js';
 
 const PLACES = ['cool', 'freezer', 'pantry'];
 const MAX_AT_ONCE = 100;
@@ -14,11 +16,12 @@ const ITEMS = `SELECT i.id, i.food_id AS "foodId", i.quantity, i.unit_id AS "uni
     i.expires_on AS "expiresOn", i.expiry_source IS NOT DISTINCT FROM 'estimated' AS estimated, i.version
   FROM fridge_items i WHERE i.household_id = $1 ORDER BY i.id`;
 
-/** Mọi thứ tab Tủ lạnh và màn Cất đồ cần, trong một lần gọi để tên món luôn khớp với đồ trong tủ. */
-export async function forFridge(household) {
+/** Mọi thứ app cần để đi chợ và xem tủ, trong một lần gọi: tên món luôn khớp với tủ và danh sách, mất mạng vẫn xem được đủ. */
+export async function everything(household) {
   return {
     catalog: await forHousehold(household),
     items: await query(ITEMS, [household.id]),
+    lists: await allLists(household),
     usual: await query(
       `SELECT u.food_id AS "foodId", u.quantity, u.unit_id AS "unitId", u.location
          FROM household_usuals u WHERE u.household_id = $1 ORDER BY u.times DESC, u.last_at DESC, u.food_id`,
@@ -30,20 +33,36 @@ export async function forFridge(household) {
 
 // ---------- Cất vào ----------
 
+/** Lần mua hay cất gần nhất của một món: xếp mục Hay mua và điền sẵn cho lần sau. */
+export const remember = (household, foodId, quantity, unitId, location) =>
+  query(
+    `INSERT INTO household_usuals (household_id, food_id, quantity, unit_id, location) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (household_id, food_id) DO UPDATE
+       SET times = household_usuals.times + 1, quantity = EXCLUDED.quantity, unit_id = EXCLUDED.unit_id, location = EXCLUDED.location, last_at = now()`,
+    [household.id, foodId, quantity, unitId, location],
+  );
+
 const FOOD = `SELECT f.*, c.needs_expiry AS cat_needs, c.days_cool AS cat_cool, c.days_freezer AS cat_freezer, c.days_pantry AS cat_pantry
   FROM foods f JOIN categories c ON c.id = f.category_id
  WHERE f.id = $1 AND f.hidden_at IS NULL AND (f.household_id IS NULL OR f.household_id = $2)`;
+/** Món nhà này còn chọn được. */
+export async function readFood(household, line, retry) {
+  const food = Number.isSafeInteger(line?.foodId) ? await one(FOOD, [line.foodId, household.id]) : null;
+  if (!food) fail(409, 'food_gone', `Có món không còn trong danh mục. Bạn xem lại rồi ${retry} tiếp nhé.`);
+  return food;
+}
+
 const categoryIn = (f) => ({ needs_expiry: f.cat_needs, days_cool: f.cat_cool, days_freezer: f.cat_freezer, days_pantry: f.cat_pantry });
 
 /** Đơn vị đang ẩn chỉ dùng tiếp được khi món vốn đang dùng nó. */
-async function readUnit(line, current) {
+export async function readUnit(line, current) {
   const id = line?.unitId;
   const unit = Number.isSafeInteger(id) ? await one('SELECT * FROM units WHERE id = $1', [id]) : null;
   if (!unit || (unit.hidden_at && id !== current)) fail(400, 'invalid', 'Đơn vị này không còn trong danh mục', 'unitId'); // BR-01
   return unit;
 }
 
-const readPlace = (line) => readChoice(line, 'location', PLACES, 'Chọn nơi cất');
+export const readPlace = (line) => readChoice(line, 'location', PLACES, 'Chọn nơi cất');
 
 /** FR-20: cất nhiều món một lần, mỗi món một dòng riêng. Có một món sai thì không cất món nào. */
 export async function store(user, household, body) {
@@ -52,12 +71,9 @@ export async function store(user, household, body) {
   if (!lines.length) fail(400, 'invalid', 'Chọn ít nhất một món', 'items');
   if (lines.length > MAX_AT_ONCE) fail(400, 'invalid', `Mỗi lần cất tối đa ${MAX_AT_ONCE} món`, 'items');
   const day = today();
-  await tx(async () => {
-    await query("DELETE FROM done_requests WHERE household_id = $1 AND done_at < now() - INTERVAL '7 days'", [household.id]);
-    if (!(await one('INSERT INTO done_requests (household_id, key) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING key', [household.id, key]))) return;
+  await tx(() => once(household, key, async () => {
     for (const line of lines) {
-      const food = Number.isSafeInteger(line?.foodId) ? await one(FOOD, [line.foodId, household.id]) : null;
-      if (!food) fail(409, 'food_gone', 'Có món không còn trong danh mục. Bạn xem lại rồi cất tiếp nhé.');
+      const food = await readFood(household, line, 'cất');
       const quantity = readQuantity(line);
       const unit = await readUnit(line, food.unit_id);
       const location = readPlace(line);
@@ -67,14 +83,9 @@ export async function store(user, household, body) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [household.id, food.id, quantity, unit.id, location, day, expiresOn, expiresOn && 'estimated', user.id],
       );
-      await query(
-        `INSERT INTO household_usuals (household_id, food_id, quantity, unit_id, location) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (household_id, food_id) DO UPDATE
-           SET times = household_usuals.times + 1, quantity = EXCLUDED.quantity, unit_id = EXCLUDED.unit_id, location = EXCLUDED.location, last_at = now()`,
-        [household.id, food.id, quantity, unit.id, location],
-      );
+      await remember(household, food.id, quantity, unit.id, location);
     }
-  });
+  }));
 }
 
 // ---------- Sửa, lấy ra ----------
@@ -84,7 +95,7 @@ const itemGone = () => fail(404, 'item_gone', 'Món này không còn trong tủ,
 const changed = () => fail(409, 'changed', 'Món này vừa được sửa ở máy khác. Đây là số mới, bạn xem lại nhé.');
 
 /** Hạn gửi lên là đúng ngày người dùng đang thấy; `estimated` nói ngày đó do app gợi ý hay do người dùng nhập. */
-function readExpiry(body) {
+export function readExpiry(body) {
   const expiresOn = body?.expiresOn == null ? null : readDate(body, 'expiresOn', 'Hạn dùng chưa đúng');
   return [expiresOn, expiresOn && (readBool(body, 'estimated') ? 'estimated' : 'user')];
 }

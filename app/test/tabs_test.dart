@@ -30,7 +30,8 @@ void main() {
   testWidgets('nút chưa có chức năng nói rõ là chưa dùng được', (tester) async {
     usePhone(tester);
     await openApp(tester);
-    await tester.tap(find.text('Tạo danh sách'));
+    await openTab(tester, 'Bữa ăn');
+    await tester.tap(find.text('Tạo danh sách mua'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('chưa dùng được'), findsOneWidget);
     await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:di_cho_thong_minh/data/catalog.dart';
 import 'package:di_cho_thong_minh/data/dates.dart';
 import 'package:di_cho_thong_minh/data/fridge.dart';
+import 'package:di_cho_thong_minh/data/home_store.dart';
 import 'package:di_cho_thong_minh/ui/buttons.dart';
 import 'package:di_cho_thong_minh/ui/inputs.dart';
 import 'package:di_cho_thong_minh/ui/panels.dart';
@@ -151,11 +152,11 @@ void main() {
     testWidgets('chưa tải được thì báo và thử lại; tải rồi mới mất mạng thì vẫn xem được đồ cũ', (tester) async {
       usePhone(tester, height: 1100);
       final server = fridgeServer();
-      final load = server.on['GET /household/fridge']!;
-      server.on['GET /household/fridge'] = (_) => errorResponse(500, 'server_error', 'Máy chủ gặp lỗi');
+      final load = server.on['GET /household/data']!;
+      server.on['GET /household/data'] = (_) => errorResponse(500, 'server_error', 'Máy chủ gặp lỗi');
       await openFridge(tester, server);
       expect(find.text('Chưa tải được tủ lạnh'), findsOneWidget);
-      server.on['GET /household/fridge'] = load;
+      server.on['GET /household/data'] = load;
       await tester.tap(find.text('Thử lại'));
       await tester.pumpAndSettle();
       expect(find.text('Thịt bò thăn'), findsOneWidget);
@@ -171,9 +172,8 @@ void main() {
       final server = fridgeServer();
       await openFridge(tester, server);
       server.me = snapshot();
-      server.on['GET /household/fridge'] = (_) => errorResponse(403, 'no_household', 'Bạn không còn trong gia đình nào');
+      server.on['GET /household/data'] = (_) => errorResponse(403, 'no_household', 'Bạn không còn trong gia đình nào');
       await openTab(tester, 'Đi chợ');
-      await openTab(tester, 'Tủ lạnh');
       expect(find.text('Tạo gia đình'), findsWidgets);
     });
   });
@@ -288,7 +288,7 @@ void main() {
       await tester.pumpAndSettle();
       final less = catalogJson();
       (less['foods'] as List).removeWhere((f) => (f as Map)['id'] == 7);
-      server.on['GET /household/fridge'] = (_) => jsonResponse({'data': fridgeJson(catalog: less)});
+      server.on['GET /household/data'] = (_) => jsonResponse({'data': fridgeJson(catalog: less)});
       server.on['POST /household/fridge'] = (_) => errorResponse(409, 'food_gone', 'Có món không còn trong danh mục.');
       await tester.tap(find.text('Cất 2 món vào tủ'));
       await tester.pumpAndSettle();
@@ -466,7 +466,7 @@ void main() {
         return jsonResponse({'data': fridgeJson(items: fullFridge())});
       };
       await openItem(tester, server, 'Thịt bò thăn');
-      server.on['GET /household/fridge'] = (_) => jsonResponse({'data': fridgeJson(items: [itemJson(3, 1, 80, 1, left: 1, version: 2)])});
+      server.on['GET /household/data'] = (_) => jsonResponse({'data': fridgeJson(items: [itemJson(3, 1, 80, 1, left: 1, version: 2)])});
       await tester.enterText(_amount(), '150');
       await tester.tap(find.text('Lưu'));
       await tester.pumpAndSettle();
@@ -483,7 +483,7 @@ void main() {
       final server = fridgeServer();
       server.on['PUT /household/fridge/3'] = (_) => errorResponse(404, 'item_gone', 'Món này không còn trong tủ');
       await openItem(tester, server, 'Thịt bò thăn');
-      server.on['GET /household/fridge'] = (_) => jsonResponse({'data': fridgeJson()});
+      server.on['GET /household/data'] = (_) => jsonResponse({'data': fridgeJson()});
       await tester.tap(find.text('Lưu'));
       await tester.pumpAndSettle();
       expect(find.text('Món này không còn trong tủ'), findsOneWidget);
@@ -537,9 +537,9 @@ void main() {
     test('câu trả lời cũ về muộn không đè lên thay đổi mới', () async {
       final slow = Completer<http.Response>();
       final server = fridgeServer(fridge: fridgeJson());
-      final store = FridgeStore(server.api);
-      server.on['GET /household/fridge'] = (_) => slow.future;
-      final reading = store.load();
+      final store = HomeStore(server.api, MemoryLocalStore(), owner: '1-1');
+      server.on['GET /household/data'] = (_) => slow.future;
+      final reading = store.refresh();
       await store.undo(1);
       expect(store.fridge!.items, isEmpty);
       slow.complete(jsonResponse({'data': fridgeJson(items: fullFridge())}));

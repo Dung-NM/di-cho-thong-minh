@@ -3,15 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api_client.dart';
 import '../../data/catalog.dart';
-import '../../data/dates.dart';
 import '../../data/fridge.dart';
-import '../../data/text.dart';
+import '../../data/home_store.dart';
 import '../../ui/buttons.dart';
 import '../../ui/form.dart';
 import '../../ui/inputs.dart';
 import '../../ui/overlays.dart';
 import '../../ui/panels.dart';
 import '../../ui/tokens.dart';
+import '../food/amount_editor.dart';
+import '../food/storage_editor.dart';
 
 /// Kết quả khi đóng màn sửa: câu báo, và mã hoàn tác nếu món vừa được lấy ra.
 typedef ItemDone = ({String message, String name, int? undoId});
@@ -20,7 +21,7 @@ typedef ItemDone = ({String message, String name, int? undoId});
 class ItemPage extends StatefulWidget {
   const ItemPage({super.key, required this.store, required this.item, required this.today});
 
-  final FridgeStore store;
+  final HomeStore store;
   final FridgeItem item;
   final DateTime today;
 
@@ -29,23 +30,13 @@ class ItemPage extends StatefulWidget {
 }
 
 class _ItemPageState extends State<ItemPage> with FormSubmit {
-  final _amount = TextEditingController();
   late FridgeItem _item;
 
-  /// Số người dùng nhập và đơn vị lúc nhập. Đổi đơn vị luôn tính từ đây nên đổi qua lại không lệch số.
-  late ({double quantity, int unitId}) _typed;
-  late int _unitId;
-  late Place _place;
-  late DateTime? _expiresOn;
-  late bool _estimated;
-
-  /// Người dùng vừa bấm Không ghi hạn, nên đổi nơi cất cũng không tự điền lại.
-  late bool _cleared;
-
   // Giữ riêng: món có thể biến mất khỏi danh mục hoặc tủ trong lúc màn này còn mở.
+  late final Catalog _catalog = widget.store.fridge!.catalog;
   late final Food _food = _catalog.foodOf(widget.item.foodId);
-  Catalog get _catalog => widget.store.fridge!.catalog;
-  Unit get _unit => _catalog.unitOf(_unitId);
+  late final _amount = AmountEditor(_catalog, _food, widget.item.quantity, widget.item.unitId);
+  late StorageEditor _storage;
 
   @override
   void initState() {
@@ -61,30 +52,8 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
 
   void _reset(FridgeItem item) {
     _item = item;
-    _typed = (quantity: item.quantity, unitId: item.unitId);
-    _unitId = item.unitId;
-    _place = item.place;
-    _expiresOn = item.expiresOn;
-    _estimated = item.estimated;
-    _cleared = false;
-    _amount.text = formatNumber(item.quantity);
-  }
-
-  // ---------- Số lượng ----------
-
-  double? get _quantity {
-    final n = parseNumber(_amount.text);
-    return n == null || n < 0.001 ? null : n;
-  }
-
-  void _typeAmount(String _) => setState(() {
-    if (_quantity case final q?) _typed = (quantity: q, unitId: _unitId);
-    errors = const {};
-  });
-
-  void _setAmount(double q) {
-    _amount.text = formatNumber(q);
-    _typeAmount('');
+    _amount.reset(item.quantity, item.unitId);
+    _storage = StorageEditor(_catalog.shelfLifeOf(_food), today: widget.today, place: item.place, expiresOn: item.expiresOn, estimated: item.estimated, storedOn: item.storedOn);
   }
 
   Future<void> _chooseUnit() async {
@@ -96,69 +65,12 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
         builder: (context) => ChoiceGroup<int>(
           label: 'Cùng khối lượng hoặc thể tích thì số được đổi theo.',
           options: {for (final u in _catalog.units) if (!u.hidden || u.id == _item.unitId) u.id: u.name},
-          selected: _unitId,
+          selected: _amount.unitId,
           onChanged: (id) => Navigator.of(context).pop(id),
         ),
       ),
     );
-    if (id == null || !mounted) return;
-    setState(() {
-      _unitId = id;
-      final q = convertAmount(_food, _typed.quantity, _catalog.unitOf(_typed.unitId), _unit);
-      if (q != null && _quantity != null) _amount.text = formatNumber(q);
-    });
-  }
-
-  // ---------- Nơi cất và hạn dùng ----------
-
-  /// Để nguyên chỗ thì tính từ ngày đã cất, chuyển chỗ thì tính từ hôm nay (BR-09).
-  DateTime? _estimateAt(Place p) => estimateExpiry(_catalog.shelfLifeOf(_food), p, p == _item.place ? _item.storedOn : widget.today);
-
-  void _setPlace(Place p) => setState(() {
-    _place = p;
-    if (!_estimated && (_expiresOn != null || _cleared)) return; // hạn người dùng nhập luôn được giữ
-    if (p == _item.place && (_item.estimated || _item.expiresOn == null)) {
-      // Quay về chỗ cũ thì về đúng hạn cũ.
-      _expiresOn = _item.expiresOn;
-      _estimated = _item.estimated;
-    } else {
-      _expiresOn = _estimateAt(p);
-      _estimated = _expiresOn != null;
-    }
-  });
-
-  void _setExpiry(DateTime? day, {bool estimated = false}) => setState(() {
-    _expiresOn = day;
-    _estimated = estimated;
-    _cleared = day == null;
-  });
-
-  Future<void> _pickDate() async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final now = widget.today;
-    final from = addDays(now, -730), to = addDays(now, 3650), start = _expiresOn ?? now;
-    final day = await showDatePicker(
-      context: context,
-      initialDate: start,
-      firstDate: start.isBefore(from) ? start : from,
-      lastDate: start.isAfter(to) ? start : to,
-      currentDate: now,
-      helpText: 'Chọn hạn dùng',
-      cancelText: 'Hủy',
-      confirmText: 'Chọn',
-    );
-    if (day != null && mounted) _setExpiry(day);
-  }
-
-  void _addExpiry() {
-    final day = _estimateAt(_place);
-    day == null ? _pickDate() : _setExpiry(day, estimated: true);
-  }
-
-  String get _expiryHint {
-    if (_expiresOn != null) return _estimated ? 'Ước tính theo loại và nơi cất' : 'Hạn đã nhập';
-    if (!_catalog.shelfLifeOf(_food).needsExpiry) return 'Món này không cần theo dõi hạn';
-    return _estimateAt(_place) == null ? 'Chưa có gợi ý hạn cho nơi cất này' : 'Không theo dõi hạn của món này';
+    if (id != null && mounted) setState(() => _amount.setUnit(id));
   }
 
   // ---------- Lưu ----------
@@ -182,8 +94,8 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
     });
   }
 
-  Future<void> _save() => _send({'quantity': _quantity == null ? 'Số lượng phải lớn hơn 0' : null}, () async {
-    await widget.store.update(_item, (quantity: _quantity!, unitId: _unitId, place: _place), expiresOn: _expiresOn, estimated: _estimated);
+  Future<void> _save() => _send({'quantity': _amount.error}, () async {
+    await widget.store.update(_item, (quantity: _amount.quantity!, unitId: _amount.unitId, place: _storage.place), expiresOn: _storage.expiresOn, estimated: _storage.estimated);
     if (mounted) _close('Đã lưu ${_food.name}');
   });
 
@@ -197,11 +109,7 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final q = _quantity;
-    final amountError = errors['quantity'] ?? (_amount.text.isNotEmpty && q == null ? 'Số lượng phải lớn hơn 0' : null);
-    final less = q == null ? null : _unit.down(q);
-    return FormPage(
+  Widget build(BuildContext context) => FormPage(
       title: _food.name,
       subtitle: _catalog.categoryOf(_food.categoryId).name,
       action: PrimaryButton('Lưu', busy: busy, onPressed: _save),
@@ -214,28 +122,9 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SettingLine(
-                    label: 'Còn lại',
-                    child: AmountField(
-                      controller: _amount,
-                      unit: _unit.name,
-                      hasError: amountError != null,
-                      onChanged: _typeAmount,
-                      onUnit: _chooseUnit,
-                      onMinus: less == null ? null : () => _setAmount(less),
-                      onPlus: () => _setAmount(_unit.up(q ?? 0)),
-                    ),
-                  ),
-                  if (amountError != null) FieldError(amountError),
+                  AmountLine(_amount, label: 'Còn lại', error: errors['quantity'], onUnit: _chooseUnit, onChanged: () => setState(() => errors = const {})),
                   const SizedBox(height: 12),
-                  ChoiceGroup<Place>(label: 'Nơi cất', options: {for (final p in Place.values) p: p.label}, selected: _place, onChanged: _setPlace),
-                  const SizedBox(height: 12),
-                  SettingLine(label: 'Hạn dùng', child: _expiry()),
-                  SettingLine(
-                    label: _expiryHint,
-                    labelStyle: AppText.small,
-                    child: _expiresOn == null ? const SizedBox() : Transform.translate(offset: const Offset(8, 0), child: LinkButton('Không ghi hạn', onPressed: () => _setExpiry(null))),
-                  ),
+                  StorageFields(_storage, onChanged: () => setState(() {})),
                 ],
               ),
             ),
@@ -245,22 +134,6 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
         SecondaryButton('Lấy ra khỏi tủ', icon: LucideIcons.package, onPressed: busy ? null : _takeOut),
       ],
     );
-  }
-
-  Widget _expiry() {
-    final day = _expiresOn;
-    if (day == null) return Transform.translate(offset: const Offset(8, 0), child: LinkButton('Thêm hạn', onPressed: _addExpiry));
-    return QuantityStepper(
-      value: '${weekdayShort(day)} ${dateNear(day, widget.today)}',
-      minValueWidth: 84,
-      onValue: _pickDate,
-      valueLabel: 'Chọn ngày trên lịch',
-      minusLabel: 'Sớm hơn một ngày',
-      plusLabel: 'Muộn hơn một ngày',
-      onMinus: () => _setExpiry(addDays(day, -1)),
-      onPlus: () => _setExpiry(addDays(day, 1)),
-    );
-  }
 }
 
 class _Reasons extends StatelessWidget {

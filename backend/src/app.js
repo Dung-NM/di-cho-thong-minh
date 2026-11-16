@@ -1,3 +1,4 @@
+import compression from 'compression';
 import express from 'express';
 import { one } from './db/index.js';
 import { ApiError } from './lib/errors.js';
@@ -6,6 +7,7 @@ import { routes } from './routes.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.use(compression()); // sóng ở chợ thường yếu
   app.use(express.json({ limit: '1mb' }));
 
   // App gọi khi mở để biết máy chủ và cơ sở dữ liệu có sống không.

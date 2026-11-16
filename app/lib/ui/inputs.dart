@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/dates.dart';
+import '../data/text.dart';
 import 'buttons.dart';
 import 'tokens.dart';
 
@@ -432,13 +434,15 @@ class QuantityStepper extends StatelessWidget {
   Widget _text(Color color) => Semantics(liveRegion: true, child: Text(value, textAlign: TextAlign.center, style: AppText.value.copyWith(color: color)));
 }
 
-/// Số lượng gõ được, có nút cộng trừ hai bên và đơn vị bấm để đổi.
+/// Số lượng gõ được, có nút cộng trừ hai bên; đơn vị bấm để đổi nếu có [onUnit].
 class AmountField extends StatelessWidget {
-  const AmountField({super.key, required this.controller, required this.unit, required this.onUnit, required this.onMinus, required this.onPlus, required this.onChanged, this.hasError = false});
+  const AmountField({super.key, required this.controller, required this.unit, this.onUnit, required this.onMinus, required this.onPlus, required this.onChanged, this.hasError = false});
 
   final TextEditingController controller;
   final String unit;
-  final VoidCallback onUnit;
+
+  /// Null là đơn vị không đổi được ở đây.
+  final VoidCallback? onUnit;
   final VoidCallback? onMinus;
   final VoidCallback? onPlus;
   final ValueChanged<String> onChanged;
@@ -476,7 +480,15 @@ class AmountField extends StatelessWidget {
             ),
           ),
         ),
-        Flexible(
+        if (onUnit == null)
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(unit, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.value),
+            ),
+          )
+        else
+          Flexible(
           child: Semantics(
             button: true,
             label: 'Đổi đơn vị, đang là $unit',
@@ -506,4 +518,111 @@ class AmountField extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Ô nhập số tiền, tự chấm hàng nghìn khi gõ.
+class MoneyField extends StatelessWidget {
+  const MoneyField({super.key, required this.controller, required this.label});
+
+  final TextEditingController controller;
+  final String label;
+
+  static final _format = TextInputFormatter.withFunction((_, next) {
+    final digits = next.text.replaceAll(RegExp('[^0-9]'), '').replaceFirst(RegExp('^0+(?=.)'), '');
+    final text = digits.isEmpty ? '' : formatNumber(int.parse(digits.length > 9 ? digits.substring(0, 9) : digits));
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  });
+
+  static String textOf(int? amount) => amount == null ? '' : formatNumber(amount);
+  static int? amountOf(String text) => int.tryParse(text.replaceAll('.', ''));
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [SizedBox(width: 140, child: _field()), Text('đ', style: AppText.value)],
+    ),
+  );
+
+  Widget _field() => Semantics(
+      label: label,
+      child: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [_format],
+        textAlign: TextAlign.end,
+        style: AppText.value,
+        decoration: InputDecoration(
+          hintText: '0',
+          hintStyle: AppText.value.copyWith(color: AppColors.chevron),
+          filled: true,
+          fillColor: AppColors.surface,
+          constraints: const BoxConstraints(minHeight: kMinTouch),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          enabledBorder: _border(AppRadius.field, AppColors.controlBorder),
+          focusedBorder: _border(AppRadius.field, AppColors.green, 2),
+        ),
+      ),
+  );
+}
+
+/// Bảy ngày để chọn một, hôm nay đứng đầu và ghi là "Nay".
+class DayPicker extends StatelessWidget {
+  const DayPicker({super.key, required this.today, required this.selected, required this.onChanged});
+
+  final DateTime today;
+  final DateTime selected;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final width = (box.maxWidth / 7).clamp(kMinTouch, double.infinity); // máy hẹp thì trượt ngang
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [for (var i = 0; i < 7; i++) SizedBox(width: width, child: _day(addDays(today, i)))],
+          ),
+        );
+      },
+    ),
+  );
+
+  Widget _day(DateTime day) {
+    final on = day == selected, color = on ? AppColors.surface : AppColors.ink;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: '${weekdayShort(day)} ${shortDate(day)}',
+      excludeSemantics: true,
+      onTap: () => onChanged(day),
+      // Khe hở giữa hai ô cũng bấm được, để mỗi ngày đủ rộng cho ngón tay.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(day),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2.5),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: on ? AppColors.green : AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.field),
+              border: Border.all(color: on ? AppColors.green : AppColors.controlBorder),
+            ),
+            child: Column(
+              children: [
+                Text(day == today ? 'Nay' : weekdayShort(day), style: AppText.nav.copyWith(color: color)),
+                Text('${day.day}', style: AppText.section.copyWith(color: color)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

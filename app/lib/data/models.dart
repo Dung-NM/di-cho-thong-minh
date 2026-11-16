@@ -32,12 +32,14 @@ class PendingInvite {
 
 class Household {
   Household.fromJson(Json j)
-    : name = j['name'] as String,
+    : id = j['id'] as int,
+      name = j['name'] as String,
       isOwner = j['isOwner'] as bool,
       warnDays = j['warnDays'] as int,
       members = _list(j['members'], Member.fromJson),
       pending = _list(j['pending'], PendingInvite.fromJson);
 
+  final int id;
   final String name;
 
   /// Người đang đăng nhập có phải chủ hộ không.

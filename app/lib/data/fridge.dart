@@ -2,10 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import 'api_client.dart';
 import 'catalog.dart';
 import 'dates.dart';
 import 'models.dart';
+import 'text.dart';
 
 /// Còn hạn hay không (BR-04). Thứ tự ở đây là thứ tự các nhóm trong tủ.
 enum Freshness {
@@ -105,7 +105,7 @@ double? convertAmount(Food food, double quantity, Unit from, Unit to) {
   return n > 0 ? n : null;
 }
 
-/// Tủ lạnh và danh mục của nhà, lấy cùng một lần.
+/// Tủ lạnh và danh mục của nhà.
 class Fridge {
   Fridge.fromJson(Json j)
     : catalog = Catalog.fromJson(j['catalog'] as Json),
@@ -132,6 +132,27 @@ class Fridge {
     final mine = [for (final id in last.keys) ?open[id]].take(20).toList();
     final more = [for (final id in _common) if (!last.containsKey(id)) ?open[id]].take(max(0, 12 - mine.length));
     return [...mine, ...more];
+  }
+
+  /// Nhà còn bao nhiêu món này, không tính đồ quá hạn. Các lượng quy đổi được thì cộng lại (BR-02).
+  List<({double quantity, Unit unit})> stockOf(Food food, DateTime today) {
+    final out = <({double quantity, Unit unit})>[];
+    for (final i in items) {
+      if (i.foodId != food.id || Freshness.of(i.expiresOn, today, 0) == Freshness.expired) continue;
+      // Ưu tiên đơn vị hay dùng của món: 200 g với 1 kg thịt thành 1.200 g.
+      final usual = catalog.unitOf(food.unitId), own = unitOf(i);
+      final inUsual = convertAmount(food, i.quantity, own, usual);
+      final (quantity, unit) = inUsual == null ? (i.quantity, own) : (inUsual, usual);
+      final at = out.indexWhere((x) => convertAmount(food, quantity, unit, x.unit) != null);
+      at < 0 ? out.add((quantity: quantity, unit: unit)) : out[at] = (quantity: _tidy(out[at].quantity + convertAmount(food, quantity, unit, out[at].unit)!), unit: out[at].unit);
+    }
+    return out;
+  }
+
+  /// "Nhà còn 200 g". Null là nhà không còn.
+  String? stockText(Food food, DateTime today) {
+    final stock = stockOf(food, today);
+    return stock.isEmpty ? null : 'Nhà còn ${[for (final s in stock) '${formatNumber(s.quantity)} ${s.unit.name}'].join(', ')}';
   }
 
   /// Lượng điền sẵn: theo lần trước, chưa có thì theo đơn vị hay dùng của món (FR-20).
@@ -185,115 +206,3 @@ class FridgeFilter {
 }
 
 enum TakeOutReason { used, discarded }
-
-/// Tủ lạnh đang hiện trên máy. Mỗi thay đổi xong, máy chủ gửi lại cả tủ.
-class FridgeStore extends ChangeNotifier {
-  FridgeStore(this._api, {this.onLeftHousehold});
-
-  final ApiClient _api;
-
-  /// Gọi khi máy chủ nói người này không còn trong gia đình.
-  final VoidCallback? onLeftHousehold;
-
-  Fridge? fridge;
-
-  /// Lần làm mới gần nhất không tới được máy chủ; [fridge] là đồ tải từ trước.
-  String? error;
-
-  /// [_epoch] tăng khi một thay đổi được gửi đi và khi nó xong.
-  int _changes = 0, _reads = 0, _epoch = 0;
-  bool _closed = false;
-
-  Future<void> load() async {
-    final (epoch, turn) = (_epoch, ++_reads);
-    // Có thay đổi gửi đi trong lúc chờ thì câu trả lời này có thể đã cũ.
-    bool outdated() => _closed || epoch != _epoch || turn != _reads;
-    try {
-      final data = await _api.get('/household/fridge');
-      if (!outdated()) _take(data);
-    } on ApiException catch (e) {
-      if (outdated()) return;
-      _checkHousehold(e);
-      error = e.message;
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  Future<void> loadQuietly() => load().onError<ApiException>((_, _) {});
-
-  /// [requestId] giữ nguyên khi gửi lại, để mạng chập chờn không thành cất hai lần.
-  Future<void> store(Map<int, Portion> picks, String requestId) => _change(
-    () => _api.post('/household/fridge', {
-      'requestId': requestId,
-      'items': [
-        for (final MapEntry(:key, :value) in picks.entries) {'foodId': key, 'quantity': value.quantity, 'unitId': value.unitId, 'location': value.place.name},
-      ],
-    }),
-  );
-
-  Future<void> update(FridgeItem item, Portion portion, {required DateTime? expiresOn, required bool estimated}) => _change(
-    () => _api.put('/household/fridge/${item.id}', {
-      'version': item.version,
-      'quantity': portion.quantity,
-      'unitId': portion.unitId,
-      'location': portion.place.name,
-      'expiresOn': expiresOn == null ? null : formatDay(expiresOn),
-      'estimated': estimated,
-    }),
-  );
-
-  /// Trả về mã để hoàn tác.
-  Future<int> takeOut(FridgeItem item, TakeOutReason reason) async =>
-      (await _change(() => _api.post('/household/fridge/${item.id}/out', {'reason': reason.name, 'version': item.version})))['undoId'] as int;
-
-  Future<void> undo(int undoId) => _change(() => _api.post('/household/fridge/undo/$undoId'));
-
-  /// BR-14: món riêng của nhà. Trùng tên với món đã có thì máy chủ trả về món đó.
-  Future<({Food food, bool existed})> addFood(String name, int categoryId, int unitId) async {
-    final data = (await _api.post('/household/foods', {'name': name, 'categoryId': categoryId, 'unitId': unitId}))! as Json;
-    final food = Food.fromJson(data['food'] as Json);
-    final foods = fridge!.catalog.foods;
-    if (!foods.any((f) => f.id == food.id)) foods.add(food);
-    if (!_closed) notifyListeners();
-    return (food: food, existed: data['existed'] as bool);
-  }
-
-  Future<Json> _change(Future<Object?> Function() send) async {
-    final turn = ++_changes;
-    _epoch++;
-    try {
-      final data = (await send().whenComplete(() => _epoch++))! as Json;
-      if (turn == _changes) _take(data);
-      return data;
-    } on ApiException catch (e) {
-      _checkHousehold(e);
-      // Bị từ chối thường vì người khác vừa đổi: lấy lại để thấy số mới.
-      if (!e.offline && e.field == null) await loadQuietly();
-      rethrow;
-    }
-  }
-
-  void _checkHousehold(ApiException e) {
-    if (e.code == 'no_household') onLeftHousehold?.call();
-  }
-
-  void _take(Object? data) {
-    if (_closed) return;
-    fridge = Fridge.fromJson(data! as Json);
-    error = null;
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _closed = true;
-    super.dispose();
-  }
-}
-
-/// Mã ngẫu nhiên cho một lần gửi.
-String newRequestId() {
-  final random = Random.secure();
-  return [for (var i = 0; i < 24; i++) random.nextInt(16).toRadixString(16)].join();
-}

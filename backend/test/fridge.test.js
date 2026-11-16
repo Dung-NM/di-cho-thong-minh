@@ -16,7 +16,7 @@ const expectError = (r, status, code, field) => {
 };
 const as = (user) => (method, path, body) => s.call(method, path, { token: user.token, body });
 const F = '/household/fridge';
-const fridge = async (user) => ok(await as(user)('GET', F));
+const fridge = async (user) => ok(await as(user)('GET', '/household/data'));
 let keys = 0;
 const newKey = () => `lan-gui-${++keys}`;
 const store = (user, items, requestId = newKey()) => as(user)('POST', F, { requestId, items });
@@ -201,8 +201,8 @@ test('NFR-02: nhà B không xem, sửa, lấy ra hay hoàn tác được đồ c
   expectError(await b('POST', `${F}/undo/${undoId}`), 404, 'undo_gone');
   ok(await as(lan)('POST', `${F}/undo/${undoId}`)); // người khác trong nhà hoàn tác được
   const alone = await s.newUser('Chưa có nhà');
-  expectError(await as(alone)('GET', F), 403, 'no_household');
-  assert.equal((await s.call('GET', F)).status, 401);
+  expectError(await as(alone)('GET', '/household/data'), 403, 'no_household');
+  assert.equal((await s.call('GET', '/household/data')).status, 401);
 });
 
 test('món bị ẩn khỏi danh mục: đồ đang có vẫn đọc và sửa được, không cất thêm được', async () => {

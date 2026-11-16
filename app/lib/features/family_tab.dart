@@ -2,6 +2,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api_client.dart';
+import '../data/home_store.dart';
 import '../data/models.dart';
 import '../data/session.dart';
 import '../ui/buttons.dart';
@@ -15,9 +16,10 @@ import 'account/sign_out.dart';
 import 'catalog/catalog_page.dart';
 
 class FamilyTab extends StatelessWidget {
-  const FamilyTab({super.key, required this.session});
+  const FamilyTab({super.key, required this.session, required this.store});
 
   final Session session;
+  final HomeStore store;
 
   Future<void> _try(BuildContext context, Future<void> Function() run, [String? done]) async {
     String? message = done;
@@ -115,7 +117,7 @@ class FamilyTab extends StatelessWidget {
                       showChevron: true,
                       onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => CatalogPage(api: session.api))),
                     ),
-                  ListRow(leading: const _RowIcon(LucideIcons.logOut), title: 'Đăng xuất', onTap: () => askSignOut(context, session)),
+                  ListRow(leading: const _RowIcon(LucideIcons.logOut), title: 'Đăng xuất', onTap: () => askSignOut(context, session, waiting: store.waiting)),
                 ],
               ),
             ],

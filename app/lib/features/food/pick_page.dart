@@ -2,8 +2,9 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
-import '../../data/dates.dart';
 import '../../data/fridge.dart';
+import '../../data/home_store.dart';
+import '../../data/request_id.dart';
 import '../../data/text.dart';
 import '../../ui/buttons.dart';
 import '../../ui/form.dart';
@@ -16,18 +17,31 @@ import '../../ui/tokens.dart';
 import 'food_tile.dart';
 import 'new_food_sheet.dart';
 
-/// Cất nhiều món một lần (FR-20). Trả về câu báo khi đã cất.
-class StorePage extends StatefulWidget {
-  const StorePage({super.key, required this.store, required this.today});
+/// Chọn nhiều món một lần (FR-20), dùng cho cất vào tủ và thêm vào danh sách mua. Trả về câu báo khi xong.
+class PickPage extends StatefulWidget {
+  const PickPage({super.key, required this.store, required this.title, required this.action, required this.unsaved, required this.hint, required this.save, required this.done});
 
-  final FridgeStore store;
-  final DateTime today;
+  final HomeStore store;
+  final String title;
+
+  /// Chữ trên nút, ví dụ "Cất 3 món vào tủ".
+  final String Function(int count) action;
+
+  /// Hỏi lại khi quay về mà chưa lưu.
+  final String Function(int count) unsaved;
+
+  /// Dòng nhỏ dưới tên món.
+  final String? Function(Food food, Portion start) hint;
+
+  /// Mã đi kèm giữ nguyên khi gửi lại cùng các món đó.
+  final Future<void> Function(Map<int, Portion> picks, String requestId) save;
+  final String Function(int count) done;
 
   @override
-  State<StorePage> createState() => _StorePageState();
+  State<PickPage> createState() => _PickPageState();
 }
 
-class _StorePageState extends State<StorePage> with FormSubmit {
+class _PickPageState extends State<PickPage> with FormSubmit {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _query = TextEditingController();
   final _scroll = ScrollController();
@@ -58,8 +72,8 @@ class _StorePageState extends State<StorePage> with FormSubmit {
     FocusManager.instance.primaryFocus?.unfocus();
     final count = _picks.length;
     await submit({}, () async {
-      await widget.store.store(_picks, _requestId);
-      if (mounted) Navigator.of(context).pop('Đã cất $count món vào tủ');
+      await widget.save(_picks, _requestId);
+      if (mounted) Navigator.of(context).pop(widget.done(count));
     });
     if (!mounted || formError == null) return;
     // Món vừa bị ẩn khỏi danh mục thì bỏ khỏi phần đã chọn, giữ lại các món còn lại.
@@ -94,7 +108,7 @@ class _StorePageState extends State<StorePage> with FormSubmit {
     final leave = await confirmSheet(
       context,
       title: 'Bỏ các món đã chọn?',
-      message: 'Bạn đã chọn ${_picks.length} món mà chưa cất vào tủ.',
+      message: widget.unsaved(_picks.length),
       confirm: 'Bỏ và quay lại',
       cancel: 'Chọn tiếp',
       danger: true,
@@ -126,9 +140,9 @@ class _StorePageState extends State<StorePage> with FormSubmit {
         final name = text.isEmpty ? '' : text.characters.first.toUpperCase() + text.characters.skip(1).string;
         return ActionPage(
           messenger: _messenger,
-          header: const PageHeader('Cất đồ vào tủ'),
+          header: PageHeader(widget.title),
           action: PrimaryButton(
-            _picks.isEmpty ? 'Chạm vào món để chọn' : 'Cất ${_picks.length} món vào tủ',
+            _picks.isEmpty ? 'Chạm vào món để chọn' : widget.action(_picks.length),
             busy: busy,
             onPressed: _picks.isEmpty ? null : _save,
           ),
@@ -194,13 +208,6 @@ class _StorePageState extends State<StorePage> with FormSubmit {
     final picked = _picks[food.id];
     final start = picked ?? _fridge.startOf(food);
     final unit = c.unitOf(start.unitId);
-    final life = c.shelfLifeOf(food);
-    final expiry = estimateExpiry(life, start.place, widget.today);
-    final hint = expiry != null
-        ? 'hạn ${dateNear(expiry, widget.today)} ước tính'
-        : life.needsExpiry
-        ? 'chưa có gợi ý hạn'
-        : 'không cần hạn';
     final stepper = picked == null
         ? null
         : QuantityStepper(
@@ -217,7 +224,7 @@ class _StorePageState extends State<StorePage> with FormSubmit {
     return ListRow(
       leading: CatalogTile(c, food),
       title: food.name,
-      subtitle: '${start.place.label} · $hint',
+      subtitle: widget.hint(food, start),
       selected: picked != null,
       onTap: picked == null ? add : null,
       trailing: picked == null

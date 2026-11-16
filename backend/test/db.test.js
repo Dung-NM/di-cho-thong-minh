@@ -124,7 +124,7 @@ test('tắt máy chủ mở lại thì dữ liệu còn, cấu trúc không dự
   };
   try {
     run("await query(\"INSERT INTO categories (name) VALUES ('Còn đây')\")");
-    assert.equal(run("console.log((await query('SELECT name FROM categories ORDER BY id DESC'))[0].name, (await query('SELECT name FROM categories')).length, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 8 4');
+    assert.equal(run("console.log((await query('SELECT name FROM categories ORDER BY id DESC'))[0].name, (await query('SELECT name FROM categories')).length, (await query('SELECT name FROM schema_migrations')).length)"), 'Còn đây 8 5');
     const second = run("const e = await import('node:child_process'); const r = e.spawnSync(process.execPath, ['scripts/admin.js', 'a@example.com'], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: '', DATA_DIR: process.env.T } }); console.log(r.status, r.stderr)");
     assert.match(second, /^1 .*đang được mở bởi tiến trình/, 'hai tiến trình không được cùng mở một cơ sở dữ liệu');
   } finally {

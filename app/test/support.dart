@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:di_cho_thong_minh/app.dart';
 import 'package:di_cho_thong_minh/data/api_client.dart';
 import 'package:di_cho_thong_minh/data/dates.dart';
+import 'package:di_cho_thong_minh/data/local_store.dart';
 import 'package:di_cho_thong_minh/data/session.dart';
 import 'package:di_cho_thong_minh/data/token_store.dart';
 import 'package:di_cho_thong_minh/ui/inputs.dart';
@@ -61,7 +62,7 @@ class FakeServer {
       if (handler != null) return handler(body);
       if (fallback?.call(key, body) case final reply?) return reply;
       if (key == 'GET /me') return jsonResponse({'data': me});
-      if (key == 'GET /household/fridge') return jsonResponse({'data': fridgeJson()});
+      if (key == 'GET /household/data') return jsonResponse({'data': fridgeJson()});
       return jsonResponse({'data': <String, dynamic>{}});
     }),
   );
@@ -81,6 +82,15 @@ class MemoryTokenStore implements TokenStore {
   Future<String?> read() async => token;
   @override
   Future<void> write(String? value) async => token = value;
+}
+
+class MemoryLocalStore implements LocalStore {
+  final saved = <String, String>{};
+
+  @override
+  Future<String?> read(String name) async => saved[name];
+  @override
+  Future<void> write(String name, String? text) async => text == null ? saved.remove(name) : saved[name] = text;
 }
 
 /// Nạp phông thật; không có bước này chữ trong kiểm thử là các ô vuông, đo tràn chữ sẽ sai.
@@ -113,8 +123,8 @@ Future<void> settleImages(WidgetTester tester) async {
 }
 
 /// Mở app; mặc định là đã đăng nhập và đã ở trong một gia đình.
-Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store, DateTime Function()? now}) async {
-  final session = Session((server ?? FakeServer()).api, store ?? MemoryTokenStore(signedIn ? 'the' : null));
+Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store, LocalStore? local, DateTime Function()? now}) async {
+  final session = Session((server ?? FakeServer()).api, store ?? MemoryTokenStore(signedIn ? 'the' : null), local ?? MemoryLocalStore());
   await tester.pumpWidget(DiChoApp(session: session, now: now ?? () => kToday));
   await tester.pump();
   await tester.pump();
@@ -220,12 +230,13 @@ Map<String, dynamic> itemJson(int id, int foodId, num quantity, int unitId, {Str
   'expiresOn': left == null ? null : formatDay(addDays(kToday, left)), 'estimated': left != null && estimated, 'version': version,
 };
 
-/// Cùng dạng với GET /household/fridge. Mặc định là nhà mới, tủ trống.
-Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], Map<String, dynamic>? catalog}) => {
+/// Cùng dạng với GET /household/data. Mặc định là nhà mới: tủ trống, chưa có danh sách.
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], Map<String, dynamic>? catalog}) => {
   'catalog': catalog ?? catalogJson(),
   'items': items,
   'usual': usual,
   'common': [7, 1, 10, 8, 2],
+  'lists': lists,
 };
 
 /// Tủ có đủ bốn nhóm.
@@ -243,7 +254,7 @@ List<Map<String, dynamic>> fullFridge() => [
 FakeServer fridgeServer({Map<String, dynamic>? fridge, List<Map<String, dynamic>>? sent, Map<String, dynamic>? household}) {
   final server = FakeServer(me: snapshot(household: household ?? householdJson()));
   final data = fridge ?? fridgeJson(items: fullFridge());
-  server.on['GET /household/fridge'] = (_) => jsonResponse({'data': data});
+  server.on['GET /household/data'] = (_) => jsonResponse({'data': data});
   server.fallback = (key, body) {
     if (!key.contains('/household/fridge')) return null;
     sent?.add({'call': key, ...body});

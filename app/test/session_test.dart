@@ -9,11 +9,11 @@ import 'support.dart';
 
 void main() {
   test('mở lại app: có phiên thì vào thẳng, không có thì về đăng nhập', () async {
-    final a = Session(FakeServer().api, MemoryTokenStore('the'));
+    final a = Session(FakeServer().api, MemoryTokenStore('the'), MemoryLocalStore());
     await a.start();
     expect(a.stage, Stage.ready);
     final server = FakeServer();
-    final b = Session(server.api, MemoryTokenStore());
+    final b = Session(server.api, MemoryTokenStore(), MemoryLocalStore());
     await b.start();
     expect(b.stage, Stage.signedOut);
     expect(server.calls, isEmpty);
@@ -22,7 +22,7 @@ void main() {
   test('phiên hết hạn: về đăng nhập, xóa phiên đã lưu, có lời báo', () async {
     final server = FakeServer()..on['GET /me'] = (_) => errorResponse(401, 'signed_out', 'Bạn đăng nhập lại nhé');
     final store = MemoryTokenStore('cu');
-    final s = Session(server.api, store);
+    final s = Session(server.api, store, MemoryLocalStore());
     await s.start();
     expect(s.stage, Stage.signedOut);
     expect(store.token, isNull);
@@ -33,7 +33,7 @@ void main() {
   test('mất mạng lúc mở app thì giữ nguyên phiên', () async {
     final server = FakeServer()..offline = true;
     final store = MemoryTokenStore('the');
-    final s = Session(server.api, store);
+    final s = Session(server.api, store, MemoryLocalStore());
     await s.start();
     expect(s.stage, Stage.offline);
     expect(store.token, 'the');
@@ -44,7 +44,7 @@ void main() {
 
   test('đang dùng mà mất mạng thì không bị đẩy ra màn lỗi', () async {
     final server = FakeServer();
-    final s = Session(server.api, MemoryTokenStore('the'));
+    final s = Session(server.api, MemoryTokenStore('the'), MemoryLocalStore());
     await s.start();
     server.offline = true;
     await s.refreshQuietly();
@@ -53,7 +53,7 @@ void main() {
 
   test('bị xóa khỏi gia đình: lần làm mới sau chuyển về màn Vào gia đình kèm lời báo', () async {
     final server = FakeServer();
-    final s = Session(server.api, MemoryTokenStore('the'));
+    final s = Session(server.api, MemoryTokenStore('the'), MemoryLocalStore());
     await s.start();
     server.me = snapshot();
     await s.refreshQuietly();
@@ -63,7 +63,7 @@ void main() {
 
   test('câu trả lời cũ về muộn không đè lên câu trả lời mới', () async {
     final server = FakeServer(me: snapshot());
-    final s = Session(server.api, MemoryTokenStore('the'));
+    final s = Session(server.api, MemoryTokenStore('the'), MemoryLocalStore());
     await s.start();
     final slow = Completer<http.Response>();
     server.on['GET /me'] = (_) => slow.future;
@@ -78,7 +78,7 @@ void main() {
   test('đăng xuất ngay cả khi mất mạng; câu trả lời đang về sau đó bị bỏ qua', () async {
     final server = FakeServer();
     final store = MemoryTokenStore('the');
-    final s = Session(server.api, store);
+    final s = Session(server.api, store, MemoryLocalStore());
     await s.start();
     final slow = Completer<http.Response>();
     server.on['GET /me'] = (_) => slow.future;
@@ -94,7 +94,7 @@ void main() {
 
   test('lời mời vừa bị hủy: báo lỗi và tự lấy lại danh sách', () async {
     final server = FakeServer(me: snapshot(invites: [inviteFromMinh]));
-    final s = Session(server.api, MemoryTokenStore('the'));
+    final s = Session(server.api, MemoryTokenStore('the'), MemoryLocalStore());
     await s.start();
     server
       ..me = snapshot()

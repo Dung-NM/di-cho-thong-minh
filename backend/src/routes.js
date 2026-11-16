@@ -4,6 +4,7 @@ import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
 import * as fridge from './services/fridge.js';
 import * as households from './services/households.js';
+import * as shopping from './services/shopping.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
 
@@ -77,9 +78,9 @@ export function routes() {
     await me(req, res);
   });
 
-  // Mỗi thay đổi trả về cả tủ để app luôn khớp với máy chủ.
-  const whole = async (req, res, more, status) => send(res, { ...(await fridge.forFridge(req.household)), ...more }, status);
-  r.get('/household/fridge', (req, res) => whole(req, res));
+  // Mỗi thay đổi trả về cả tủ và danh sách mua để app luôn khớp với máy chủ.
+  const whole = async (req, res, more, status) => send(res, { ...(await fridge.everything(req.household)), ...more }, status);
+  r.get('/household/data', (req, res) => whole(req, res));
   r.post('/household/fridge', async (req, res) => {
     await fridge.store(req.user, req.household, req.body);
     await whole(req, res, {}, 201);
@@ -95,6 +96,29 @@ export function routes() {
   r.post('/household/fridge/undo/:id', async (req, res) => {
     await fridge.undoTakeOut(req.household, req.params.id);
     await whole(req, res);
+  });
+
+  r.post('/household/lists', async (req, res) => {
+    const listId = await shopping.create(req.user, req.household, req.body);
+    await whole(req, res, { listId }, 201);
+  });
+  for (const [method, path, change] of [
+    ['put', '', shopping.rename],
+    ['delete', '', shopping.remove],
+    ['post', '/restore', shopping.restore],
+    ['put', '/status', shopping.setStatus],
+    ['post', '/items', shopping.addItems],
+    ['put', '/items/:itemId', shopping.updateItem],
+    ['delete', '/items/:itemId', shopping.removeItem],
+  ]) {
+    r[method](`/household/lists/:id${path}`, async (req, res) => {
+      await change(req.household, req.params, req.body);
+      await whole(req, res);
+    });
+  }
+  r.post('/household/marks', async (req, res) => {
+    const results = await shopping.applyMarks(req.user, req.household, req.body);
+    await whole(req, res, { results });
   });
 
   r.get('/household/catalog', async (req, res) => send(res, await catalog.forHousehold(req.household)));

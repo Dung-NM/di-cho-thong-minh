@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'shop_server.dart';
 import 'support.dart';
 import 'ui_kit_test.dart' show gallery;
 
@@ -161,5 +162,64 @@ void main() {
     await openTab(tester, 'Gia đình');
     await tapVisible(tester, find.text('Nhắc hết hạn'));
     await shot(tester, 'nhac_het_han');
+  });
+
+  /// Dữ liệu giống bản thiết kế để so từng màn.
+  ShopServer market() => ShopServer(
+    lists: [
+      weekendList(),
+      listJson(2, 'Đồ ăn sáng', 'draft', [shopItem(21, 7, 10, 5), shopItem(22, 8, 4, 8), shopItem(23, 1, 500, 1), shopItem(24, 10, 1, 2)], startsOn: '2026-12-29'),
+      listJson(3, 'Đi chợ tuần trước', 'done', [shopItem(31, 10, 500, 1), shopItem(32, 8, 4, 8, bought: boughtJson(4, price: 128000))], startsOn: '2026-12-20', endsOn: '2026-12-26'),
+      listJson(4, 'Mua đồ nướng', 'cancelled', [shopItem(41, 1, 500, 1)], startsOn: '2026-12-18'),
+    ],
+    items: fullFridge(),
+    usual: [{'foodId': 10, 'quantity': 500, 'unitId': 1, 'location': 'cool'}],
+  );
+
+  testWidgets('ảnh đi chợ: các danh sách, tạo mới, chọn món', (tester) async {
+    usePhone(tester);
+    await openApp(tester, server: market());
+    await shot(tester, 'cac_danh_sach');
+    await tester.tap(find.text('Tạo danh sách'));
+    await shot(tester, 'danh_sach_moi');
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đồ ăn sáng'));
+    await shot(tester, 'danh_sach_nhap');
+    await tester.tap(find.text('Trứng gà'));
+    await shot(tester, 'sua_dong');
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tùy chọn danh sách'));
+    await shot(tester, 'tuy_chon_danh_sach');
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm món'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Thêm Trứng gà'));
+    await shot(tester, 'them_vao_danh_sach');
+  });
+
+  testWidgets('ảnh đi chợ: đang mua, ghi khi mua, mất mạng, đã hoàn thành', (tester) async {
+    usePhone(tester);
+    final server = market();
+    await openApp(tester, server: server);
+    await tester.tap(find.text('Đi chợ cuối tuần'));
+    await shot(tester, 'dang_mua');
+    await tester.tap(find.text('Thịt bò thăn'));
+    await shot(tester, 'ghi_khi_mua');
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    server.offline = true;
+    await tester.tap(find.byTooltip('Đánh dấu đã mua Cà chua'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await shot(tester, 'mat_mang');
+    server.offline = false;
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đi chợ tuần trước'));
+    await shot(tester, 'da_hoan_thanh');
   });
 }

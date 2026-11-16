@@ -72,6 +72,53 @@ class SecondaryButton extends StatelessWidget {
   );
 }
 
+/// Hai nút cạnh nhau, việc chính bên phải. Chữ to hoặc máy hẹp thì xếp chồng, việc chính ở trên.
+class ButtonPair extends StatelessWidget {
+  const ButtonPair({super.key, required this.secondary, required this.primary});
+
+  final Widget secondary;
+  final Widget primary;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 340) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [primary, const SizedBox(height: 8), secondary]);
+    }
+    return Row(children: [Expanded(child: secondary), const SizedBox(width: 10), Expanded(child: primary)]);
+  }
+}
+
+/// Vòng tròn để đánh dấu một món trong danh sách.
+class TickCircle extends StatelessWidget {
+  const TickCircle({super.key, required this.checked, required this.label, required this.onPressed});
+
+  final bool checked;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: checked,
+    child: IconButton(
+      onPressed: onPressed,
+      tooltip: label,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(fixedSize: const Size.square(kMinTouch), minimumSize: const Size.square(kMinTouch)),
+      icon: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: checked ? AppColors.green : AppColors.surface,
+          border: Border.all(color: checked ? AppColors.green : AppColors.chevron, width: 2),
+        ),
+        child: checked ? const Icon(LucideIcons.check, size: 18, color: AppColors.surface) : null,
+      ),
+    ),
+  );
+}
+
 class LinkButton extends StatelessWidget {
   const LinkButton(this.label, {super.key, required this.onPressed, this.color = AppColors.green});
 

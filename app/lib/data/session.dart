@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import 'api_client.dart';
+import 'local_store.dart';
 import 'models.dart';
 import 'token_store.dart';
 
@@ -11,7 +13,7 @@ enum Stage { starting, offline, signedOut, noHousehold, ready }
 
 /// Phiên đăng nhập và gia đình hiện tại. Màn hình chỉ đọc từ đây.
 class Session extends ChangeNotifier {
-  Session(this._api, this._store) {
+  Session(this._api, this._store, this.local) {
     _api.onSignedOut = () => _close(notice: 'Phiên đăng nhập đã hết. Bạn đăng nhập lại nhé.');
   }
 
@@ -20,6 +22,9 @@ class Session extends ChangeNotifier {
   /// Cho các phần dữ liệu khác dùng chung phiên đăng nhập này.
   ApiClient get api => _api;
   final TokenStore _store;
+
+  /// Dữ liệu giữ trên máy để dùng lúc mất mạng; đăng xuất thì xóa hết.
+  final LocalStore local;
 
   Stage stage = Stage.starting;
   Snapshot? _snapshot;
@@ -41,7 +46,21 @@ class Session extends ChangeNotifier {
   Future<void> start() async {
     _api.token = await _store.read();
     if (_api.token == null) return _go(Stage.signedOut);
-    await retry();
+    // Đã ở trong nhà từ lần trước thì vào thẳng bằng dữ liệu trên máy, không bắt đứng chờ mạng.
+    _snapshot = await _readSaved();
+    if (_snapshot == null) return retry();
+    _go(Stage.ready);
+    await refreshQuietly();
+  }
+
+  Future<Snapshot?> _readSaved() async {
+    try {
+      final text = await local.read(Saved.me);
+      final saved = text == null ? null : Snapshot.fromJson(jsonDecode(text) as Json);
+      return saved?.household == null ? null : saved;
+    } on Object {
+      return null; // không đọc được thì hỏi máy chủ như lần đầu
+    }
   }
 
   /// Lấy lại dữ liệu; mất mạng thì chuyển sang màn báo lỗi nếu chưa có gì để hiện.
@@ -97,16 +116,20 @@ class Session extends ChangeNotifier {
   /// Thoát ngay trên máy; báo máy chủ hủy phiên được thì tốt, mất mạng cũng không giữ người dùng lại.
   Future<void> logout() async {
     unawaited(_api.post('/auth/logout').then<void>((_) {}, onError: (_) {}));
-    await _close();
+    await _close(forget: Saved.all);
   }
 
-  Future<void> _close({String? notice}) async {
+  /// Phiên hết hạn thì các món đã đánh dấu mà chưa gửi vẫn được giữ, người đó đăng nhập lại là gửi tiếp.
+  Future<void> _close({String? notice, List<String> forget = const [Saved.me, Saved.home]}) async {
     _api.token = null;
     _snapshot = null;
     _applied = _asked; // câu trả lời còn đang về của phiên cũ bị bỏ qua
     _notice = notice;
     _go(Stage.signedOut);
     await _store.write(null);
+    for (final name in forget) {
+      await local.write(name, null);
+    }
   }
 
   // ---------- Gia đình ----------
@@ -134,6 +157,7 @@ class Session extends ChangeNotifier {
     final data = await send();
     if (turn <= _applied) return; // có câu trả lời mới hơn đã về trước
     _applied = turn;
+    local.write(Saved.me, jsonEncode(data)).ignore();
     final before = _snapshot?.household;
     final next = _snapshot = Snapshot.fromJson(data! as Json);
     final now = next.household;

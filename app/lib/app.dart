@@ -3,7 +3,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/dates.dart';
-import 'data/fridge.dart';
+import 'data/home_store.dart';
 import 'data/session.dart';
 import 'features/account/join_page.dart';
 import 'features/account/login_page.dart';
@@ -11,7 +11,7 @@ import 'features/family_tab.dart';
 import 'features/fridge/fridge_tab.dart';
 import 'features/meals_tab.dart';
 import 'features/offline_page.dart';
-import 'features/shopping_tab.dart';
+import 'features/shopping/shopping_tab.dart';
 import 'ui/bottom_nav.dart';
 import 'ui/overlays.dart';
 import 'ui/theme.dart';
@@ -112,18 +112,23 @@ class _HomeShellState extends State<HomeShell> {
   // Mỗi tab một nơi hiện thông báo, để thông báo nằm đúng tab và không che nút chính.
   final _messengers = [for (final _ in _items) GlobalKey<ScaffoldMessengerState>()];
   late final _today = Today(widget.now);
-  late final _fridge = FridgeStore(widget.session.api, onLeftHousehold: widget.session.refreshQuietly);
+  late final _store = HomeStore(
+    widget.session.api,
+    widget.session.local,
+    owner: '${widget.session.me.id}-${widget.session.household.id}',
+    onLeftHousehold: widget.session.refreshQuietly,
+  );
   late final AppLifecycleListener _lifecycle;
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _fridge.loadQuietly();
+    _store.start();
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _today.check();
-        _fridge.loadQuietly();
+        _store.refreshQuietly();
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,7 +140,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _lifecycle.dispose();
-    _fridge.dispose();
+    _store.dispose();
     _today.dispose();
     super.dispose();
   }
@@ -143,6 +148,7 @@ class _HomeShellState extends State<HomeShell> {
   void _select(int index) {
     setState(() => _index = index);
     // Người khác trong nhà có thể vừa đổi gì đó.
+    if (index == 0) _store.refreshQuietly();
     if (index == 1) _refreshFridge().ignore();
     if (index == 3) widget.session.refreshQuietly();
   }
@@ -150,7 +156,7 @@ class _HomeShellState extends State<HomeShell> {
   /// Ngưỡng nhắc hạn nằm trong dữ liệu gia đình nên lấy lại cả hai.
   Future<void> _refreshFridge() async {
     widget.session.refreshQuietly().ignore();
-    await _fridge.load();
+    await _store.refresh();
   }
 
   @override
@@ -167,15 +173,15 @@ class _HomeShellState extends State<HomeShell> {
           index: _index,
           children: [
             for (final (i, tab) in [
-              const ShoppingTab(),
+              ShoppingTab(store: _store, today: _today),
               ListenableBuilder(
                 listenable: widget.session,
                 builder: (context, _) => widget.session.stage != Stage.ready
                     ? const SizedBox() // đang chuyển sang màn khác
-                    : FridgeTab(store: _fridge, today: today, warnDays: widget.session.household.warnDays, onRefresh: _refreshFridge),
+                    : FridgeTab(store: _store, today: today, warnDays: widget.session.household.warnDays, onRefresh: _refreshFridge),
               ),
               MealsTab(today: today),
-              FamilyTab(session: widget.session),
+              FamilyTab(session: widget.session, store: _store),
             ].indexed)
               ScaffoldMessenger(key: _messengers[i], child: tab),
           ],

@@ -117,29 +117,62 @@ class SliverPanel extends StatelessWidget {
 
 /// Nhãn nhỏ ở cuối dòng, ví dụ "Đang ẩn".
 class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key});
+  const Tag(this.text, {super.key, this.active = false});
 
   final String text;
+
+  /// Đang diễn ra, ví dụ "Đang mua": nền vàng.
+  final bool active;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: AppColors.neutral, borderRadius: BorderRadius.circular(8)),
+    decoration: BoxDecoration(color: active ? AppColors.sunSoft : AppColors.neutral, borderRadius: BorderRadius.circular(8)),
     // Nhãn phụ chỉ phóng tới 1,3 lần để nhường chỗ cho tên.
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
-      child: Text(text, style: AppText.nav.copyWith(fontWeight: FontWeight.w600, color: AppColors.onNeutral)),
+      child: Text(text, style: AppText.nav.copyWith(fontWeight: FontWeight.w600, color: active ? AppColors.onSun : AppColors.onNeutral)),
     ),
   );
 }
 
-/// Ô nhắc nhở màu cam nhạt, có thể kèm một nút.
+/// Vạch cho biết đã xong bao nhiêu phần. Con số luôn có chữ đi kèm nên trình đọc màn hình bỏ qua vạch này.
+class ProgressLine extends StatelessWidget {
+  const ProgressLine(this.value, {super.key, this.height = 6});
+
+  /// Từ 0 đến 1.
+  final double value;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(height / 2),
+      child: LinearProgressIndicator(value: value, minHeight: height, color: AppColors.green, backgroundColor: AppColors.track),
+    ),
+  );
+}
+
+/// Ý của ô nhắc: cần để ý, chỉ cho biết, hay việc đã xong.
+enum NoteTone {
+  warning(AppColors.noteBackground, AppColors.onNote),
+  info(AppColors.neutral, AppColors.onNeutral),
+  good(AppColors.goodBackground, AppColors.onGood);
+
+  const NoteTone(this.background, this.color);
+
+  final Color background;
+  final Color color;
+}
+
+/// Ô nhắc nhở, có thể kèm một nút.
 class NoteBox extends StatelessWidget {
-  const NoteBox({super.key, required this.icon, required this.text, this.action});
+  const NoteBox({super.key, required this.icon, required this.text, this.action, this.tone = NoteTone.warning});
 
   final IconData icon;
   final String text;
   final Widget? action;
+  final NoteTone tone;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -147,17 +180,17 @@ class NoteBox extends StatelessWidget {
     container: true,
     child: Container(
       padding: EdgeInsets.fromLTRB(12, 12, 12, action == null ? 12 : 4),
-      decoration: BoxDecoration(color: AppColors.noteBackground, borderRadius: BorderRadius.circular(AppRadius.field)),
+      decoration: BoxDecoration(color: tone.background, borderRadius: BorderRadius.circular(AppRadius.field)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 20, color: AppColors.onNote)),
+          Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 20, color: tone.color)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(text, style: AppText.label.copyWith(color: AppColors.onNote, fontWeight: FontWeight.w500)),
+                Text(text, style: AppText.label.copyWith(color: tone.color, fontWeight: FontWeight.w500)),
                 if (action != null) Transform.translate(offset: const Offset(-8, 0), child: action),
               ],
             ),

@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api_client.dart';
 import '../../data/catalog.dart';
+import '../../data/dates.dart';
 import '../../data/fridge.dart';
+import '../../data/home_store.dart';
 import '../../data/text.dart';
 import '../../ui/buttons.dart';
 import '../../ui/inputs.dart';
@@ -12,15 +14,16 @@ import '../../ui/panels.dart';
 import '../../ui/states.dart';
 import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
+import '../food/food_tile.dart';
+import '../food/pick_page.dart';
+import '../store_status.dart';
 import 'filter_sheet.dart';
-import 'food_tile.dart';
 import 'item_page.dart';
-import 'store_page.dart';
 
 class FridgeTab extends StatefulWidget {
   const FridgeTab({super.key, required this.store, required this.today, required this.warnDays, required this.onRefresh});
 
-  final FridgeStore store;
+  final HomeStore store;
   final DateTime today;
 
   /// Còn chừng này ngày trở xuống là sắp hết hạn (BR-04).
@@ -35,7 +38,7 @@ class _FridgeTabState extends State<FridgeTab> {
   final _query = TextEditingController();
   final _filter = ValueNotifier(const FridgeFilter());
 
-  FridgeStore get _store => widget.store;
+  HomeStore get _store => widget.store;
 
   @override
   void dispose() {
@@ -54,9 +57,28 @@ class _FridgeTabState extends State<FridgeTab> {
 
   Future<void> _openStore() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final done = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => StorePage(store: _store, today: widget.today)));
+    final done = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => _picker()));
     if (done != null && mounted) showToast(context, done);
   }
+
+  Widget _picker() => PickPage(
+    store: _store,
+    title: 'Cất đồ vào tủ',
+    action: (n) => 'Cất $n món vào tủ',
+    unsaved: (n) => 'Bạn đã chọn $n món mà chưa cất vào tủ.',
+    hint: (food, start) {
+      final life = _store.fridge!.catalog.shelfLifeOf(food);
+      final expiry = estimateExpiry(life, start.place, widget.today);
+      final hint = expiry != null
+          ? 'hạn ${dateNear(expiry, widget.today)} ước tính'
+          : life.needsExpiry
+          ? 'chưa có gợi ý hạn'
+          : 'không cần hạn';
+      return '${start.place.label} · $hint';
+    },
+    save: _store.store,
+    done: (n) => 'Đã cất $n món vào tủ',
+  );
 
   Future<void> _openItem(FridgeItem item) async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -99,16 +121,10 @@ class _FridgeTabState extends State<FridgeTab> {
             ? RefreshIndicator(
                 color: AppColors.green,
                 onRefresh: _refresh,
-                child: fridge.items.isEmpty ? _empty() : _list(fridge),
+                child: fridge.items.isEmpty && _store.waiting == 0 ? _empty() : _list(fridge),
               )
-            : _store.error != null
-            ? EmptyState(icon: LucideIcons.wifiOff, title: 'Chưa tải được tủ lạnh', message: _store.error!)
-            : Center(child: Semantics(label: 'Đang tải', child: const CircularProgressIndicator(color: AppColors.green))),
-        action: fridge != null
-            ? PrimaryButton('Cất đồ vào tủ', icon: LucideIcons.plus, onPressed: _openStore)
-            : _store.error != null
-            ? PrimaryButton('Thử lại', icon: LucideIcons.refreshCw, onPressed: _store.loadQuietly)
-            : null,
+            : NothingYet(_store, what: 'tủ lạnh'),
+        action: fridge != null ? PrimaryButton('Cất đồ vào tủ', icon: LucideIcons.plus, onPressed: _openStore) : NothingYet.retryButton(_store),
       );
     },
   );
@@ -131,10 +147,7 @@ class _FridgeTabState extends State<FridgeTab> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Column(
               children: [
-                if (_store.error != null) ...[
-                  const NoteBox(icon: LucideIcons.wifiOff, text: 'Chưa kết nối được máy chủ. Đây là đồ tải từ lần trước.'),
-                  const SizedBox(height: 12),
-                ],
+                ...storeNotes(_store, offline: 'Chưa kết nối được máy chủ. Đây là đồ tải từ lần trước.${_store.waiting == 0 ? '' : ' ${_store.waiting} món vừa đánh dấu ở danh sách mua sẽ vào tủ khi có mạng.'}'),
                 Row(
                   children: [
                     Expanded(
@@ -173,7 +186,7 @@ class _FridgeTabState extends State<FridgeTab> {
           ),
           SliverPanel(count: items.length, itemBuilder: (_, i) => _row(fridge, group, items[i])),
         ],
-        if (groups.isEmpty) SliverToBoxAdapter(child: _nothing()),
+        if (groups.isEmpty && fridge.items.isNotEmpty) SliverToBoxAdapter(child: _nothing()),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );

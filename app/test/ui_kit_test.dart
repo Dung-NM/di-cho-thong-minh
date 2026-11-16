@@ -83,6 +83,7 @@ void main() {
       (AppColors.onDisabled, AppColors.disabled),
       (AppColors.onNote, AppColors.noteBackground),
       (AppColors.green, AppColors.noteBackground),
+      (AppColors.onGood, AppColors.goodBackground),
     ];
     for (final (fg, bg) in pairs) {
       expect(contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$fg trên $bg');

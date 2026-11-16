@@ -33,14 +33,15 @@ export async function forAdmin() {
   };
 }
 
-/** Những món nhà này chọn được. Món, loại, đơn vị đang ẩn mà tủ còn dùng tới thì vẫn gửi kèm, có đánh dấu `hidden`. */
+/** Những món nhà này chọn được. Món, loại, đơn vị đang ẩn mà tủ hay danh sách mua còn dùng tới thì vẫn gửi kèm, có đánh dấu `hidden`. */
 export async function forHousehold(household) {
   return {
     units: await query(`${UNITS} FROM units u ORDER BY u.id`),
     categories: await query(`${CATEGORIES} FROM categories c ORDER BY c.id`),
     foods: await query(`${FOODS} FROM foods f
       WHERE (f.household_id IS NULL OR f.household_id = $1)
-        AND (f.hidden_at IS NULL OR EXISTS (SELECT 1 FROM fridge_items i WHERE i.food_id = f.id AND i.household_id = $1))
+        AND (f.hidden_at IS NULL OR EXISTS (SELECT 1 FROM fridge_items i WHERE i.food_id = f.id AND i.household_id = $1)
+          OR EXISTS (SELECT 1 FROM shopping_items s JOIN shopping_lists l ON l.id = s.list_id WHERE s.food_id = f.id AND l.household_id = $1))
       ORDER BY f.category_id, f.id`, [household.id]),
   };
 }

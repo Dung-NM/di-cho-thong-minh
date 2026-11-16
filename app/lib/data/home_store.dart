@@ -1,0 +1,315 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import 'api_client.dart';
+import 'catalog.dart';
+import 'dates.dart';
+import 'fridge.dart';
+import 'local_store.dart';
+import 'models.dart';
+import 'request_id.dart';
+import 'shopping.dart';
+
+/// Danh mục, tủ lạnh và danh sách mua của nhà. Mỗi thay đổi xong, máy chủ gửi lại tất cả.
+///
+/// Đánh dấu đã mua thì khác: hiện ngay trên máy, xếp vào hàng chờ được lưu lại, rồi gửi khi có mạng (NFR-05).
+class HomeStore extends ChangeNotifier {
+  HomeStore(this._api, this._local, {required this.owner, this.onLeftHousehold});
+
+  final ApiClient _api;
+  final LocalStore _local;
+
+  /// Dữ liệu lưu trên máy là của người nào, ở nhà nào. Không khớp thì bỏ.
+  final String owner;
+
+  /// Gọi khi máy chủ nói người này không còn trong gia đình.
+  final VoidCallback? onLeftHousehold;
+
+  Fridge? fridge;
+  List<ShoppingList> _saved = const [];
+
+  /// Danh sách mua đã tính cả các việc còn chờ gửi.
+  List<ShoppingList> lists = const [];
+
+  /// Lần gần nhất không tới được máy chủ; đồ đang hiện là đồ tải từ trước.
+  String? error;
+
+  /// Những việc đã đánh dấu nhưng máy chủ không nhận, giữ tới khi người dùng đọc xong.
+  List<String> notices = const [];
+
+  /// Việc chờ gửi, theo đúng thứ tự đã bấm.
+  final _marks = <Mark>[];
+
+  /// Số món có việc còn chờ gửi.
+  int get waiting => {for (final m in _marks) m.itemId}.length;
+
+  /// [_epoch] tăng khi một thay đổi được gửi đi và khi nó xong.
+  int _reads = 0, _epoch = 0, _running = 0;
+  bool _overlapped = false, _closed = false;
+
+  ShoppingList? listOf(int id) => lists.where((l) => l.id == id).firstOrNull;
+
+  // ---------- Mở app ----------
+
+  /// Hiện ngay đồ đã lưu trên máy rồi mới hỏi máy chủ.
+  Future<void> start() async {
+    final marks = await _read(Saved.marks), home = await _read(Saved.home);
+    if (_closed) return;
+    try {
+      if (marks != null) {
+        _marks.addAll([for (final m in (marks['marks'] as List).cast<Json>()) Mark.fromJson(m)]);
+        notices = (marks['notices'] as List).cast<String>();
+      }
+      if (home != null) _take(home['data']);
+    } on Object catch (e) {
+      debugPrint('Bỏ dữ liệu cũ trên máy không đọc được: $e'); // ví dụ app đã đổi cách ghi
+    }
+    await refreshQuietly();
+  }
+
+  Future<Json?> _read(String name) async {
+    try {
+      final text = await _local.read(name);
+      final json = text == null ? null : jsonDecode(text) as Json;
+      return json?['owner'] == owner ? json : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  void _write(String name, Json json) {
+    if (_closed || _api.token == null) return; // vừa đăng xuất: không để lại gì trên máy
+    _local.write(name, jsonEncode({'owner': owner, ...json})).ignore();
+  }
+
+  // ---------- Lấy dữ liệu ----------
+
+  /// Gửi hết việc đang chờ rồi lấy dữ liệu mới.
+  Future<void> refresh() => _marks.isEmpty ? _load() : _flush();
+
+  Future<void> refreshQuietly() => refresh().onError<ApiException>((_, _) {});
+
+  Future<void> _load() async {
+    final (epoch, turn) = (_epoch, ++_reads);
+    // Có thay đổi gửi đi trong lúc chờ thì câu trả lời này có thể đã cũ.
+    bool outdated() => _closed || epoch != _epoch || turn != _reads;
+    try {
+      final data = await _api.get('/household/data');
+      if (!outdated()) _receive(data);
+    } on ApiException catch (e) {
+      if (outdated()) return;
+      _failed(e);
+      rethrow;
+    }
+  }
+
+  void _receive(Object? data) {
+    if (_closed) return;
+    _take(data);
+    _write(Saved.home, {'data': data});
+  }
+
+  void _take(Object? data) {
+    final j = data! as Json;
+    fridge = Fridge.fromJson(j);
+    _saved = [for (final l in (j['lists'] as List).cast<Json>()) ShoppingList.fromJson(l)];
+    _online();
+    _show();
+  }
+
+  void _show() {
+    final last = {for (final m in _marks) m.itemId: m};
+    lists = [for (final l in _saved) l.after(last)];
+    notifyListeners();
+  }
+
+  // ---------- Mất mạng ----------
+
+  static const _firstWait = Duration(seconds: 2), _longestWait = Duration(seconds: 30);
+  Duration _wait = _firstWait;
+  Timer? _retry;
+
+  void _online() {
+    error = null;
+    _wait = _firstWait;
+    _retry?.cancel();
+  }
+
+  void _failed(ApiException e) {
+    if (e.code == 'no_household') return onLeftHousehold?.call();
+    if (_closed || _api.token == null) return;
+    error = e.message;
+    notifyListeners();
+    // Thử lại thưa dần: 2, 4, 8... tới 30 giây.
+    _retry?.cancel();
+    _retry = Timer(_wait, refreshQuietly);
+    _wait = _wait * 2 > _longestWait ? _longestWait : _wait * 2;
+  }
+
+  // ---------- Thay đổi cần có mạng ----------
+
+  /// Gửi một thay đổi, chưa hiện câu trả lời.
+  Future<Json> _send(Future<Object?> Function() call) async {
+    if (_running++ > 0) _overlapped = true;
+    _epoch++;
+    try {
+      return (await call())! as Json;
+    } finally {
+      _epoch++;
+      // Hai thay đổi chồng nhau thì không biết câu trả lời nào mới hơn: xong cả hai thì lấy lại.
+      if (--_running == 0 && _overlapped) {
+        _overlapped = false;
+        scheduleMicrotask(() => _closed ? null : _load().ignore());
+      }
+    }
+  }
+
+  Future<Json> _change(Future<Object?> Function() call) async {
+    try {
+      final data = await _send(call);
+      _receive(data);
+      return data;
+    } on ApiException catch (e) {
+      if (e.code == 'no_household') onLeftHousehold?.call();
+      // Bị từ chối thường vì người khác vừa đổi: lấy lại để thấy số mới.
+      if (!e.offline && e.field == null) await _load().onError<ApiException>((_, _) {});
+      rethrow;
+    }
+  }
+
+  // Tủ lạnh. [requestId] giữ nguyên khi gửi lại, để mạng chập chờn không thành làm hai lần.
+
+  Future<void> store(Map<int, Portion> picks, String requestId) => _change(
+    () => _api.post('/household/fridge', {
+      'requestId': requestId,
+      'items': [for (final MapEntry(:key, :value) in picks.entries) {'foodId': key, 'quantity': value.quantity, 'unitId': value.unitId, 'location': value.place.name}],
+    }),
+  );
+
+  Future<void> update(FridgeItem item, Portion portion, {required DateTime? expiresOn, required bool estimated}) => _change(
+    () => _api.put('/household/fridge/${item.id}', {
+      'version': item.version,
+      'quantity': portion.quantity,
+      'unitId': portion.unitId,
+      'location': portion.place.name,
+      'expiresOn': expiresOn == null ? null : formatDay(expiresOn),
+      'estimated': estimated,
+    }),
+  );
+
+  /// Trả về mã để hoàn tác.
+  Future<int> takeOut(FridgeItem item, TakeOutReason reason) async =>
+      (await _change(() => _api.post('/household/fridge/${item.id}/out', {'reason': reason.name, 'version': item.version})))['undoId'] as int;
+
+  Future<void> undo(int undoId) => _change(() => _api.post('/household/fridge/undo/$undoId'));
+
+  /// BR-14: món riêng của nhà. Trùng tên với món đã có thì máy chủ trả về món đó.
+  Future<({Food food, bool existed})> addFood(String name, int categoryId, int unitId) async {
+    final data = (await _api.post('/household/foods', {'name': name, 'categoryId': categoryId, 'unitId': unitId}))! as Json;
+    final food = Food.fromJson(data['food'] as Json);
+    final foods = fridge!.catalog.foods;
+    if (!foods.any((f) => f.id == food.id)) foods.add(food);
+    if (!_closed) notifyListeners();
+    return (food: food, existed: data['existed'] as bool);
+  }
+
+  // Danh sách mua.
+
+  /// Trả về mã danh sách mới.
+  Future<int> createList(String name, DateTime from, DateTime to, String requestId) async =>
+      (await _change(() => _api.post('/household/lists', {'requestId': requestId, 'name': name, 'startsOn': formatDay(from), 'endsOn': formatDay(to)})))['listId'] as int;
+
+  Future<void> renameList(int id, String name) => _change(() => _api.put('/household/lists/$id', {'name': name}));
+  Future<void> deleteList(int id) => _change(() => _api.delete('/household/lists/$id'));
+  Future<void> restoreList(int id) => _change(() => _api.post('/household/lists/$id/restore'));
+
+  /// Đóng danh sách thì phải gửi xong các món đã đánh dấu trước, kẻo máy chủ không nhận nữa.
+  Future<void> setStatus(int id, ListStatus status) async {
+    if (_marks.isNotEmpty) await _flush();
+    await _change(() => _api.put('/household/lists/$id/status', {'status': status.name}));
+  }
+
+  Future<void> addToList(int id, List<({int foodId, double quantity, int unitId})> lines, String requestId) => _change(
+    () => _api.post('/household/lists/$id/items', {
+      'requestId': requestId,
+      'items': [for (final l in lines) {'foodId': l.foodId, 'quantity': l.quantity, 'unitId': l.unitId}],
+    }),
+  );
+
+  Future<void> updateLine(int listId, ShoppingItem item, double quantity, int unitId) =>
+      _change(() => _api.put('/household/lists/$listId/items/${item.id}', {'version': item.version, 'quantity': quantity, 'unitId': unitId}));
+  Future<void> removeLine(int listId, ShoppingItem item) => _change(() => _api.delete('/household/lists/$listId/items/${item.id}'));
+
+  // ---------- Đánh dấu đã mua: không cần mạng ----------
+
+  /// Lần mua điền sẵn: đủ số cần mua, cất chỗ lần trước, hạn gợi ý theo chỗ đó.
+  Purchase usualPurchase(ShoppingItem item, DateTime today) {
+    final f = fridge!, food = f.catalog.foodOf(item.foodId), place = f.startOf(food).place;
+    final expiresOn = estimateExpiry(f.catalog.shelfLifeOf(food), place, today);
+    return Purchase(quantity: item.quantity, place: place, expiresOn: expiresOn, estimated: expiresOn != null);
+  }
+
+  void buy(ShoppingItem item, Purchase purchase, DateTime today) => _mark(MarkAction.buy, item, newRequestId(), purchase, today);
+  void editPurchase(ShoppingItem item, Purchase purchase, DateTime today) => _mark(MarkAction.edit, item, item.markKey!, purchase, today);
+  void unbuy(ShoppingItem item, DateTime today) => _mark(MarkAction.unbuy, item, item.markKey!, null, today);
+
+  void _mark(MarkAction action, ShoppingItem item, String key, Purchase? purchase, DateTime today) {
+    _marks.add(Mark(action: action, requestId: newRequestId(), key: key, itemId: item.id, name: fridge!.catalog.foodOf(item.foodId).name, day: today, purchase: purchase));
+    _saveMarks();
+    _show();
+    _flush().ignore();
+  }
+
+  void _saveMarks() => _write(Saved.marks, {'marks': [for (final m in _marks) m.toJson()], 'notices': notices});
+
+  void clearNotices() {
+    notices = const [];
+    _saveMarks();
+    notifyListeners();
+  }
+
+  static const _batch = 50;
+  Future<void>? _flushing;
+
+  /// Mỗi lúc chỉ gửi một loạt. Không nhận được trả lời thì giữ nguyên hàng chờ để gửi lại đúng loạt đó.
+  Future<void> _flush() => _flushing ??= _sendMarks().whenComplete(() => _flushing = null);
+
+  Future<void> _sendMarks() async {
+    try {
+      while (_marks.isNotEmpty && !_closed) {
+        final sent = _marks.take(_batch).toList();
+        final data = await _send(() => _api.post('/household/marks', {'marks': [for (final m in sent) m.toJson()]}));
+        if (_closed) return;
+        final results = (data['results'] as List).cast<Json>();
+        _marks.removeRange(0, sent.length);
+        _note(sent, results);
+        _saveMarks();
+        _receive(data);
+      }
+    } on ApiException catch (e) {
+      _failed(e);
+      rethrow;
+    }
+  }
+
+  void _note(List<Mark> sent, List<Json> results) {
+    final refused = <String>{}; // lần đánh dấu không được nhận thì các việc sau của nó cũng vậy, chỉ báo một lần
+    for (final (i, m) in sent.indexed) {
+      final e = results[i]['error'] as Json?;
+      if (e == null || !refused.add(m.key)) continue;
+      if (m.action == MarkAction.buy && [...sent.skip(i), ..._marks].any((x) => x.key == m.key && x.action == MarkAction.unbuy)) continue; // tự bỏ đánh dấu rồi
+      final lost = m.action == MarkAction.buy && e['code'] != 'already_bought';
+      final text = '${m.name}: ${e['message']}.${lost ? ' Nếu đã mua thì bạn cất món này vào tủ nhé.' : ''}';
+      if (!notices.contains(text)) notices = [...notices, text];
+    }
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _retry?.cancel();
+    super.dispose();
+  }
+}
