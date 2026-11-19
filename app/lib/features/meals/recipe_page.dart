@@ -1,0 +1,188 @@
+import 'package:lucide_flutter/lucide_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/api_client.dart';
+import '../../data/dates.dart';
+import '../../data/home_store.dart';
+import '../../data/meals.dart';
+import '../../ui/buttons.dart';
+import '../../ui/closing.dart';
+import '../../ui/headers.dart';
+import '../../ui/inputs.dart';
+import '../../ui/overlays.dart';
+import '../../ui/panels.dart';
+import '../../ui/states.dart';
+import '../../ui/tab_page.dart';
+import '../../ui/tokens.dart';
+import '../food/food_tile.dart';
+import 'add_meal_page.dart';
+import 'outcome.dart';
+import 'recipe_edit_page.dart';
+
+/// Xem một công thức, lượng nguyên liệu tính theo số người (FR-10). Trả về [Outcome] khi đã xóa hoặc đã xếp vào kế hoạch.
+class RecipePage extends StatefulWidget {
+  const RecipePage({super.key, required this.store, required this.recipeId, required this.today, this.servings, this.justSaved = false});
+
+  final HomeStore store;
+  final int recipeId;
+  final DateTime today;
+
+  /// Mở từ một bữa thì xem theo số người của bữa đó.
+  final int? servings;
+  final bool justSaved;
+
+  @override
+  State<RecipePage> createState() => _RecipePageState();
+}
+
+enum _Menu { edit, delete }
+
+class _RecipePageState extends State<RecipePage> {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  late int _id = widget.recipeId;
+
+  /// Null là theo đúng số người của công thức.
+  late int? _servings = widget.servings;
+
+  /// Bản gần nhất, để màn vẫn còn nội dung trong lúc đang trượt ra sau khi xóa.
+  Recipe? _recipe;
+  bool _busy = false, _leaving = false;
+
+  HomeStore get _store => widget.store;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.justSaved) _toast('Đã lưu công thức');
+  }
+
+  /// Chờ vẽ xong mới báo: màn có thể vừa đổi từ "không còn nữa" sang công thức vừa lưu.
+  void _toast(String message) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_messenger.currentState case final m?) showToastOn(m, message);
+  });
+
+  Future<void> _menu(Recipe recipe) async {
+    final choice = await showAppSheet<_Menu>(
+      context,
+      title: recipe.name,
+      child: Builder(
+        builder: (context) => Column(
+          children: [
+            SecondaryButton('Sửa công thức', icon: LucideIcons.pencil, onPressed: () => Navigator.of(context).pop(_Menu.edit)),
+            const SizedBox(height: 8),
+            SecondaryButton('Xóa công thức', icon: LucideIcons.trash2, color: AppColors.danger, onPressed: () => Navigator.of(context).pop(_Menu.delete)),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    choice == _Menu.edit ? await _edit(recipe) : await _delete(recipe);
+  }
+
+  Future<void> _edit(Recipe recipe) async {
+    final id = await Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => RecipeEditPage(store: _store, recipe: recipe)));
+    if (id == null || !mounted) return;
+    setState(() => _id = id);
+    _toast('Đã lưu công thức');
+  }
+
+  /// Nêu rõ món đang được xếp vào những ngày nào trước khi xóa.
+  String _warning(Recipe recipe) {
+    final days = {for (final m in _store.meals) if (m.recipeId == recipe.id && !m.day.isBefore(widget.today)) shortDate(m.day)}.toList();
+    final past = _store.meals.any((m) => m.recipeId == recipe.id && m.day.isBefore(widget.today));
+    if (days.isEmpty) return past ? 'Công thức sẽ mất khỏi danh sách và khỏi các bữa đã qua.' : 'Công thức sẽ mất khỏi danh sách.';
+    final more = days.length > 5 ? ' và ${days.length - 5} ngày nữa' : '';
+    return 'Món này đang có trong kế hoạch ngày ${days.take(5).join(', ')}$more. Xóa công thức sẽ bỏ món khỏi ${days.length == 1 ? '' : 'những '}ngày đó.';
+  }
+
+  Future<void> _delete(Recipe recipe) async {
+    final yes = await confirmSheet(context, title: 'Xóa công thức?', message: _warning(recipe), confirm: 'Xóa công thức', cancel: 'Giữ lại', danger: true);
+    if (!yes || !mounted || _busy) return;
+    setState(() => _busy = _leaving = true);
+    try {
+      await _store.deleteRecipe(recipe.id);
+      close(Outcome('Đã xóa ${recipe.name}', undo: () => _store.restoreRecipe(recipe.id), undone: 'Đã lấy lại ${recipe.name}'));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _busy = _leaving = false);
+      _toast(e.message);
+    }
+  }
+
+  Future<void> _plan(Recipe recipe, int servings) async {
+    final done = await Navigator.of(context).push<Outcome>(
+      MaterialPageRoute(builder: (_) => AddMealPage(store: _store, today: widget.today, day: widget.today, servings: servings, recipeId: recipe.id)),
+    );
+    if (done != null) close(done);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _store,
+    builder: (context, _) {
+      final now = _store.recipeOf(_id);
+      if (now != null) _recipe = now;
+      final recipe = _recipe;
+      if (recipe == null || (now == null && !_leaving)) {
+        return const Scaffold(
+          body: Column(
+            children: [
+              PageHeader('Công thức'),
+              Expanded(child: EmptyState(art: ['r_new'], title: 'Công thức này không còn nữa', message: 'Có người trong nhà vừa xóa công thức này.')),
+            ],
+          ),
+        );
+      }
+      final people = _servings ?? recipe.servings, steps = recipe.stepList, fridge = _store.fridge!;
+      return ActionPage(
+        messenger: _messenger,
+        header: PageHeader(recipe.name, trailing: AppIconButton(icon: LucideIcons.ellipsisVertical, label: 'Tùy chọn công thức', onPressed: _busy ? null : () => _menu(recipe))),
+        action: PrimaryButton('Thêm vào kế hoạch', busy: _busy, onPressed: () => _plan(recipe, people)),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          children: [
+            PeopleLine(label: 'Nấu cho', value: people, onChanged: (n) => setState(() => _servings = n)),
+            const SizedBox(height: 16),
+            Semantics(header: true, child: Text('Nguyên liệu', style: AppText.section)),
+            const SizedBox(height: 8),
+            Panel(
+              children: [
+                for (final i in recipe.ingredients)
+                  if (fridge.catalog.foodOf(i.foodId) case final food)
+                    MergeSemantics(
+                      child: ListRow(
+                        leading: CatalogTile(fridge.catalog, food),
+                        title: food.name,
+                        trailing: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 130),
+                          child: Text(recipe.amountText(i, people, fridge), textAlign: TextAlign.end, style: AppText.rowTitle),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Semantics(header: true, child: Text('Cách nấu', style: AppText.section)),
+            const SizedBox(height: 10),
+            if (steps.isEmpty) Text('Chưa ghi cách nấu.', style: AppText.body.copyWith(color: AppColors.muted)),
+            for (final (i, step) in steps.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: MergeSemantics(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: MediaQuery.textScalerOf(context).scale(steps.length > 9 ? 24 : 16) + 8,
+                        child: Text('${i + 1}', style: AppText.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.green)),
+                      ),
+                      Expanded(child: Text(step, style: AppText.body)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}

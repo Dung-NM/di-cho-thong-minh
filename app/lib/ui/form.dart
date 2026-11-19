@@ -2,6 +2,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api_client.dart';
+import 'closing.dart';
 import 'headers.dart';
 import 'panels.dart';
 import 'tab_page.dart';
@@ -42,7 +43,7 @@ mixin FormSubmit<T extends StatefulWidget> on State<T> {
       if (mounted) setState(() => check.containsKey(e.field) ? errors = {e.field!: e.message} : formError = e.message);
     } finally {
       // Đã đóng biểu mẫu thì giữ nút khóa, kẻo lần bấm thừa lúc bảng đang trượt xuống lại gửi thêm một lần.
-      if (mounted && (ModalRoute.of(context)?.isActive ?? true)) setState(() => busy = false);
+      if (isOpen) setState(() => busy = false);
     }
   }
 

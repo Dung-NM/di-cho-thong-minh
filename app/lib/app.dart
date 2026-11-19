@@ -9,7 +9,7 @@ import 'features/account/join_page.dart';
 import 'features/account/login_page.dart';
 import 'features/family_tab.dart';
 import 'features/fridge/fridge_tab.dart';
-import 'features/meals_tab.dart';
+import 'features/meals/meals_tab.dart';
 import 'features/offline_page.dart';
 import 'features/shopping/shopping_tab.dart';
 import 'ui/bottom_nav.dart';
@@ -148,7 +148,7 @@ class _HomeShellState extends State<HomeShell> {
   void _select(int index) {
     setState(() => _index = index);
     // Người khác trong nhà có thể vừa đổi gì đó.
-    if (index == 0) _store.refreshQuietly();
+    if (index == 0 || index == 2) _store.refreshQuietly();
     if (index == 1) _refreshFridge().ignore();
     if (index == 3) widget.session.refreshQuietly();
   }
@@ -180,7 +180,7 @@ class _HomeShellState extends State<HomeShell> {
                     ? const SizedBox() // đang chuyển sang màn khác
                     : FridgeTab(store: _store, today: today, warnDays: widget.session.household.warnDays, onRefresh: _refreshFridge),
               ),
-              MealsTab(today: today),
+              MealsTab(store: _store, today: today),
               FamilyTab(session: widget.session, store: _store),
             ].indexed)
               ScaffoldMessenger(key: _messengers[i], child: tab),

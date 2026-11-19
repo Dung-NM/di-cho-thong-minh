@@ -4,6 +4,7 @@ import { fail } from '../lib/errors.js';
 import { readBool, readChoice, readDate, readId, readKey, readQuantity } from '../lib/input.js';
 import { estimateExpiry, today } from '../rules/expiry.js';
 import { forHousehold } from './catalog.js';
+import { allMeals, allRecipes } from './meals.js';
 import { once } from './once.js';
 import { allLists } from './shopping.js';
 
@@ -16,12 +17,14 @@ const ITEMS = `SELECT i.id, i.food_id AS "foodId", i.quantity, i.unit_id AS "uni
     i.expires_on AS "expiresOn", i.expiry_source IS NOT DISTINCT FROM 'estimated' AS estimated, i.version
   FROM fridge_items i WHERE i.household_id = $1 ORDER BY i.id`;
 
-/** Mọi thứ app cần để đi chợ và xem tủ, trong một lần gọi: tên món luôn khớp với tủ và danh sách, mất mạng vẫn xem được đủ. */
+/** Mọi thứ app cần trong một lần gọi: tên món luôn khớp với tủ, danh sách và công thức, mất mạng vẫn xem được đủ. */
 export async function everything(household) {
   return {
     catalog: await forHousehold(household),
     items: await query(ITEMS, [household.id]),
     lists: await allLists(household),
+    recipes: await allRecipes(household),
+    meals: await allMeals(household),
     usual: await query(
       `SELECT u.food_id AS "foodId", u.quantity, u.unit_id AS "unitId", u.location
          FROM household_usuals u WHERE u.household_id = $1 ORDER BY u.times DESC, u.last_at DESC, u.food_id`,

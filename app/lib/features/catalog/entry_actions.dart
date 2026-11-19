@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../ui/buttons.dart';
+import '../../ui/closing.dart';
 import '../../ui/form.dart';
 import '../../ui/overlays.dart';
 import '../../ui/tokens.dart';
@@ -15,7 +16,7 @@ mixin CatalogForm<T extends StatefulWidget> on State<T>, FormSubmit<T> {
     FocusManager.instance.primaryFocus?.unfocus();
     await submit(check, () async {
       await run();
-      if (mounted) Navigator.of(context).pop(done);
+      close(done);
     });
   }
 

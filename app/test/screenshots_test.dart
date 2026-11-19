@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'meal_server.dart';
 import 'shop_server.dart';
 import 'support.dart';
 import 'ui_kit_test.dart' show gallery;
@@ -221,5 +222,36 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Đi chợ tuần trước'));
     await shot(tester, 'da_hoan_thanh');
+  });
+
+  testWidgets('ảnh bữa ăn: kế hoạch, thêm món, dời bữa', (tester) async {
+    usePhone(tester);
+    await openApp(tester, server: MealServer());
+    await openTab(tester, 'Bữa ăn');
+    await shot(tester, 'ke_hoach');
+    await tester.tap(find.byTooltip('Thêm món ngày 29/12'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ba chỉ rang'));
+    await shot(tester, 'them_vao_ke_hoach');
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thịt bò xào hành tây'));
+    await shot(tester, 'doi_bua');
+  });
+
+  testWidgets('ảnh bữa ăn: công thức, xem, sửa', (tester) async {
+    usePhone(tester);
+    await openApp(tester, server: MealServer());
+    await openTab(tester, 'Bữa ăn');
+    await tester.tap(find.text('Công thức'));
+    await shot(tester, 'cac_cong_thuc');
+    await tester.tap(find.text('Thịt bò xào hành tây'));
+    await shot(tester, 'xem_cong_thuc');
+    await tester.tap(find.byTooltip('Tùy chọn công thức'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sửa công thức'));
+    await shot(tester, 'sua_cong_thuc');
+    await tester.tap(find.text('Hành tây'));
+    await shot(tester, 'sua_nguyen_lieu');
   });
 }

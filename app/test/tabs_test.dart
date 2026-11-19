@@ -1,5 +1,5 @@
 import 'package:di_cho_thong_minh/data/dates.dart';
-import 'package:di_cho_thong_minh/features/meals_tab.dart';
+import 'package:di_cho_thong_minh/data/meals.dart';
 import 'package:di_cho_thong_minh/ui/buttons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,10 +84,11 @@ void main() {
   });
 
   test('lịch bắt đầu từ hôm nay, lùi và tiến đúng 7 ngày', () {
-    expect(planDays(kToday, 0).first, DateTime(2026, 12, 27));
-    expect(planDays(kToday, 0).last, DateTime(2027, 1, 2));
-    expect(planDays(kToday, -1).first, DateTime(2026, 12, 20));
-    expect(planDays(kToday, 1).first, DateTime(2027, 1, 3));
+    final today = dayOf(kToday);
+    expect(planDays(today, 0).first, DateTime(2026, 12, 27));
+    expect(planDays(today, 0).last, DateTime(2027, 1, 2));
+    expect(planDays(today, -1).first, DateTime(2026, 12, 20));
+    expect(planDays(today, 1).first, DateTime(2027, 1, 3));
     expect([for (var i = 0; i < 7; i++) weekdayShort(DateTime(2026, 12, 21 + i))], ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']);
   });
 

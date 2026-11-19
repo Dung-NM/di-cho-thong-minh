@@ -12,11 +12,14 @@ OutlineInputBorder _border(double radius, Color color, [double width = 1]) =>
 
 /// Ô nhập có nhãn luôn hiện ở trên; lỗi hiện ngay dưới ô.
 class LabeledField extends StatelessWidget {
-  const LabeledField({super.key, required this.label, this.controller, this.hint, this.helper, this.error, this.obscure = false, this.keyboardType, this.textInputAction, this.onChanged, this.onSubmitted, this.trailing, this.autofillHints, this.inputFormatters, this.textCapitalization = TextCapitalization.none});
+  const LabeledField({super.key, required this.label, this.controller, this.hint, this.helper, this.error, this.obscure = false, this.keyboardType, this.textInputAction, this.onChanged, this.onSubmitted, this.trailing, this.autofillHints, this.inputFormatters, this.textCapitalization = TextCapitalization.none, this.minLines});
 
   final String label;
   final TextEditingController? controller;
   final String? hint;
+
+  /// Có số này thì ô viết được nhiều dòng, cao ít nhất bấy nhiêu dòng.
+  final int? minLines;
   final String? helper;
   final String? error;
   final bool obscure;
@@ -48,6 +51,8 @@ class LabeledField extends StatelessWidget {
         child: TextField(
           controller: controller,
           obscureText: obscure,
+          minLines: minLines,
+          maxLines: minLines == null ? 1 : null,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
           onChanged: onChanged,
@@ -569,11 +574,13 @@ class MoneyField extends StatelessWidget {
   );
 }
 
-/// Bảy ngày để chọn một, hôm nay đứng đầu và ghi là "Nay".
+/// Bảy ngày để chọn một, bắt đầu từ hôm nay hoặc [start]; hôm nay ghi là "Nay". Nhiều hơn 7 ngày thì trượt ngang.
 class DayPicker extends StatelessWidget {
-  const DayPicker({super.key, required this.today, required this.selected, required this.onChanged});
+  const DayPicker({super.key, required this.today, required this.selected, required this.onChanged, this.start, this.count = 7});
 
   final DateTime today;
+  final DateTime? start;
+  final int count;
   final DateTime selected;
   final ValueChanged<DateTime> onChanged;
 
@@ -582,11 +589,12 @@ class DayPicker extends StatelessWidget {
     maxScaleFactor: 1.3,
     child: LayoutBuilder(
       builder: (context, box) {
-        final width = (box.maxWidth / 7).clamp(kMinTouch, double.infinity); // máy hẹp thì trượt ngang
+        // Máy hẹp thì trượt ngang. Còn ngày phía sau thì để lộ nửa ô cho biết là trượt được.
+        final width = (box.maxWidth / (count > 7 ? 7.5 : 7)).clamp(kMinTouch, double.infinity);
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: [for (var i = 0; i < 7; i++) SizedBox(width: width, child: _day(addDays(today, i)))],
+            children: [for (var i = 0; i < count; i++) SizedBox(width: width, child: _day(addDays(start ?? today, i)))],
           ),
         );
       },
@@ -625,4 +633,27 @@ class DayPicker extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Nấu cho 4 người", bấm cộng trừ để đổi.
+class PeopleLine extends StatelessWidget {
+  const PeopleLine({super.key, required this.label, required this.value, required this.onChanged, this.min = 1, this.max = 100});
+
+  final String label;
+  final int value;
+  final ValueChanged<int> onChanged;
+  final int min;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) => SettingLine(
+    label: label,
+    child: QuantityStepper(
+      value: '$value người',
+      minusLabel: 'Bớt một người',
+      plusLabel: 'Thêm một người',
+      onMinus: value > min ? () => onChanged(value - 1) : null,
+      onPlus: value < max ? () => onChanged(value + 1) : null,
+    ),
+  );
 }

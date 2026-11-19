@@ -4,6 +4,7 @@ import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
 import * as fridge from './services/fridge.js';
 import * as households from './services/households.js';
+import * as meals from './services/meals.js';
 import * as shopping from './services/shopping.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
@@ -78,7 +79,7 @@ export function routes() {
     await me(req, res);
   });
 
-  // Mỗi thay đổi trả về cả tủ và danh sách mua để app luôn khớp với máy chủ.
+  // Mỗi thay đổi trả về mọi dữ liệu của nhà để app luôn khớp với máy chủ.
   const whole = async (req, res, more, status) => send(res, { ...(await fridge.everything(req.household)), ...more }, status);
   r.get('/household/data', (req, res) => whole(req, res));
   r.post('/household/fridge', async (req, res) => {
@@ -102,16 +103,29 @@ export function routes() {
     const listId = await shopping.create(req.user, req.household, req.body);
     await whole(req, res, { listId }, 201);
   });
+  r.post('/household/recipes', async (req, res) => {
+    const recipeId = await meals.createRecipe(req.user, req.household, req.body);
+    await whole(req, res, { recipeId }, 201);
+  });
+  r.post('/household/meals', async (req, res) => {
+    await meals.addMeal(req.household, req.body);
+    await whole(req, res, {}, 201);
+  });
   for (const [method, path, change] of [
-    ['put', '', shopping.rename],
-    ['delete', '', shopping.remove],
-    ['post', '/restore', shopping.restore],
-    ['put', '/status', shopping.setStatus],
-    ['post', '/items', shopping.addItems],
-    ['put', '/items/:itemId', shopping.updateItem],
-    ['delete', '/items/:itemId', shopping.removeItem],
+    ['put', 'lists/:id', shopping.rename],
+    ['delete', 'lists/:id', shopping.remove],
+    ['post', 'lists/:id/restore', shopping.restore],
+    ['put', 'lists/:id/status', shopping.setStatus],
+    ['post', 'lists/:id/items', shopping.addItems],
+    ['put', 'lists/:id/items/:itemId', shopping.updateItem],
+    ['delete', 'lists/:id/items/:itemId', shopping.removeItem],
+    ['put', 'recipes/:id', meals.updateRecipe],
+    ['delete', 'recipes/:id', meals.removeRecipe],
+    ['post', 'recipes/:id/restore', meals.restoreRecipe],
+    ['put', 'meals/:id', meals.updateMeal],
+    ['delete', 'meals/:id', meals.removeMeal],
   ]) {
-    r[method](`/household/lists/:id${path}`, async (req, res) => {
+    r[method](`/household/${path}`, async (req, res) => {
       await change(req.household, req.params, req.body);
       await whole(req, res);
     });

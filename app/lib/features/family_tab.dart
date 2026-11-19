@@ -6,6 +6,7 @@ import '../data/home_store.dart';
 import '../data/models.dart';
 import '../data/session.dart';
 import '../ui/buttons.dart';
+import '../ui/closing.dart';
 import '../ui/form.dart';
 import '../ui/inputs.dart';
 import '../ui/overlays.dart';
@@ -149,7 +150,7 @@ class _InviteFormState extends State<_InviteForm> with FormSubmit {
 
   Future<void> _send() => submit({'email': checkEmail(_email.text)}, () async {
     await widget.session.invite(_email.text.trim());
-    if (mounted) Navigator.of(context).pop(true);
+    close(true);
   });
 
   @override
@@ -191,7 +192,7 @@ class _WarnDaysFormState extends State<_WarnDaysForm> with FormSubmit {
 
   Future<void> _save() => submit({}, () async {
     await widget.session.setWarnDays(_days);
-    if (mounted) Navigator.of(context).pop(_days);
+    close(_days);
   });
 
   @override

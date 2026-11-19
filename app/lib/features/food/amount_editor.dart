@@ -98,3 +98,33 @@ class AmountLine extends StatelessWidget {
     );
   }
 }
+
+/// Số lượng và hàng nút chọn đơn vị, dùng trong các bảng sửa một dòng.
+class AmountFields extends StatelessWidget {
+  const AmountFields(this.editor, {super.key, required this.onChanged, this.error, this.keepUnitId});
+
+  final AmountEditor editor;
+  final VoidCallback onChanged;
+  final String? error;
+
+  /// Đơn vị đang dùng, vẫn chọn được dù đã bị ẩn.
+  final int? keepUnitId;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AmountLine(editor, label: 'Số lượng', error: error, onChanged: onChanged),
+      const SizedBox(height: 12),
+      ChoiceGroup<int>(
+        label: 'Đơn vị',
+        options: {for (final u in editor.catalog.units) if (!u.hidden || u.id == keepUnitId) u.id: u.name},
+        selected: editor.unitId,
+        onChanged: (id) {
+          editor.setUnit(id);
+          onChanged();
+        },
+      ),
+    ],
+  );
+}

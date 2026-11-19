@@ -7,6 +7,7 @@ import '../../data/home_store.dart';
 import '../../data/request_id.dart';
 import '../../data/text.dart';
 import '../../ui/buttons.dart';
+import '../../ui/closing.dart';
 import '../../ui/form.dart';
 import '../../ui/headers.dart';
 import '../../ui/inputs.dart';
@@ -19,7 +20,7 @@ import 'new_food_sheet.dart';
 
 /// Chọn nhiều món một lần (FR-20), dùng cho cất vào tủ và thêm vào danh sách mua. Trả về câu báo khi xong.
 class PickPage extends StatefulWidget {
-  const PickPage({super.key, required this.store, required this.title, required this.action, required this.unsaved, required this.hint, required this.save, required this.done});
+  const PickPage({super.key, required this.store, required this.title, required this.action, required this.unsaved, required this.hint, required this.save, required this.done, this.search = 'Tìm món', this.taken = const {}, this.start});
 
   final HomeStore store;
   final String title;
@@ -36,6 +37,15 @@ class PickPage extends StatefulWidget {
   /// Mã đi kèm giữ nguyên khi gửi lại cùng các món đó.
   final Future<void> Function(Map<int, Portion> picks, String requestId) save;
   final String Function(int count) done;
+
+  /// Chữ mờ trong ô tìm.
+  final String search;
+
+  /// Những món đã có nên không chọn thêm được nữa.
+  final Set<int> taken;
+
+  /// Lượng điền sẵn; mặc định theo lần mua trước.
+  final Portion Function(Food food)? start;
 
   @override
   State<PickPage> createState() => _PickPageState();
@@ -54,6 +64,7 @@ class _PickPageState extends State<PickPage> with FormSubmit {
   String _requestId = newRequestId();
 
   Fridge get _fridge => widget.store.fridge!;
+  Portion _startOf(Food food) => widget.start?.call(food) ?? _fridge.startOf(food);
 
   @override
   void dispose() {
@@ -73,7 +84,7 @@ class _PickPageState extends State<PickPage> with FormSubmit {
     final count = _picks.length;
     await submit({}, () async {
       await widget.save(_picks, _requestId);
-      if (mounted) Navigator.of(context).pop(widget.done(count));
+      close(widget.done(count));
     });
     if (!mounted || formError == null) return;
     // Món vừa bị ẩn khỏi danh mục thì bỏ khỏi phần đã chọn, giữ lại các món còn lại.
@@ -98,9 +109,10 @@ class _PickPageState extends State<PickPage> with FormSubmit {
     final (:food, :existed) = added;
     _query.clear();
     _category = food.categoryId;
-    final start = _fridge.startOf(food);
-    _pick(food, start, _picks[food.id]?.quantity ?? start.quantity);
     if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (widget.taken.contains(food.id)) return setState(() {});
+    final start = _startOf(food);
+    _pick(food, start, _picks[food.id]?.quantity ?? start.quantity);
     showToastOn(_messenger.currentState!, existed ? '${food.name} đã có sẵn, đã chọn cho bạn' : 'Đã thêm ${food.name}, chỉ nhà mình thấy');
   }
 
@@ -113,7 +125,7 @@ class _PickPageState extends State<PickPage> with FormSubmit {
       cancel: 'Chọn tiếp',
       danger: true,
     );
-    if (leave && mounted) Navigator.of(context).pop();
+    if (leave) close();
   }
 
   /// Món vừa thêm đứng đầu loại của nó để thấy ngay.
@@ -156,7 +168,7 @@ class _PickPageState extends State<PickPage> with FormSubmit {
                   child: Column(
                     children: [
                       ...formErrorBox,
-                      SearchField(hint: 'Tìm món', controller: _query, onChanged: (_) => setState(() {})),
+                      SearchField(hint: widget.search, controller: _query, onChanged: (_) => setState(() {})),
                     ],
                   ),
                 ),
@@ -206,7 +218,7 @@ class _PickPageState extends State<PickPage> with FormSubmit {
   Widget _row(Food food) {
     final c = _fridge.catalog;
     final picked = _picks[food.id];
-    final start = picked ?? _fridge.startOf(food);
+    final start = picked ?? _startOf(food), taken = widget.taken.contains(food.id);
     final unit = c.unitOf(start.unitId);
     final stepper = picked == null
         ? null
@@ -226,8 +238,10 @@ class _PickPageState extends State<PickPage> with FormSubmit {
       title: food.name,
       subtitle: widget.hint(food, start),
       selected: picked != null,
-      onTap: picked == null ? add : null,
-      trailing: picked == null
+      onTap: picked == null && !taken ? add : null,
+      trailing: taken
+          ? null
+          : picked == null
           ? AppIconButton.add(label: 'Thêm ${food.name}', onPressed: add)
           : tight
           ? null

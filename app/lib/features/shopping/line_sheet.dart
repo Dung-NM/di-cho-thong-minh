@@ -5,8 +5,8 @@ import '../../data/api_client.dart';
 import '../../data/home_store.dart';
 import '../../data/shopping.dart';
 import '../../ui/buttons.dart';
+import '../../ui/closing.dart';
 import '../../ui/form.dart';
-import '../../ui/inputs.dart';
 import '../../ui/tokens.dart';
 import '../food/amount_editor.dart';
 
@@ -36,7 +36,7 @@ class _LineSheetState extends State<LineSheet> with FormSubmit {
   Future<void> _save() => submit({'quantity': _amount.error}, () async {
     try {
       await widget.store.updateLine(widget.listId, _item, _amount.quantity!, _amount.unitId);
-      if (mounted) Navigator.of(context).pop();
+      close();
     } on ApiException catch (e) {
       // Người khác vừa sửa: hiện số mới để xem lại.
       final now = widget.store.listOf(widget.listId)?.items.where((i) => i.id == _item.id).firstOrNull;
@@ -53,14 +53,7 @@ class _LineSheetState extends State<LineSheet> with FormSubmit {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       ...formErrorBox,
-      AmountLine(_amount, label: 'Số lượng', error: errors['quantity'], onChanged: () => setState(() => errors = const {})),
-      const SizedBox(height: 12),
-      ChoiceGroup<int>(
-        label: 'Đơn vị',
-        options: {for (final u in _catalog.units) if (!u.hidden || u.id == _item.unitId) u.id: u.name},
-        selected: _amount.unitId,
-        onChanged: (id) => setState(() => _amount.setUnit(id)),
-      ),
+      AmountFields(_amount, error: errors['quantity'], keepUnitId: _item.unitId, onChanged: () => setState(() => errors = const {})),
       const SizedBox(height: 20),
       PrimaryButton('Lưu', busy: busy, onPressed: _save),
       const SizedBox(height: 8),

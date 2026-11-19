@@ -4,6 +4,7 @@ import '../../data/dates.dart';
 import '../../data/home_store.dart';
 import '../../data/request_id.dart';
 import '../../ui/buttons.dart';
+import '../../ui/closing.dart';
 import '../../ui/form.dart';
 import '../../ui/inputs.dart';
 import '../../ui/tokens.dart';
@@ -24,8 +25,7 @@ class _NewListSheetState extends State<NewListSheet> with FormSubmit {
   late DateTime _day = widget.today;
   bool _week = false;
 
-  /// Gửi lại cùng nội dung thì cùng một mã, để không thành hai danh sách.
-  ({String id, Object what})? _request;
+  final _request = RequestKey();
 
   static String _nameFor(DateTime day) => 'Đi chợ ${shortDate(day)}';
 
@@ -46,10 +46,8 @@ class _NewListSheetState extends State<NewListSheet> with FormSubmit {
   });
 
   Future<void> _save() => submit({'name': checkFilled(_name.text, 'Nhập tên danh sách')}, () async {
-    final what = (_name.text, _from, _to);
-    if (_request?.what != what) _request = (id: newRequestId(), what: what);
-    final id = await widget.store.createList(_name.text, _from, _to, _request!.id);
-    if (mounted) Navigator.of(context).pop(id);
+    final id = await widget.store.createList(_name.text, _from, _to, _request.of((_name.text, _from, _to)));
+    close(id);
   });
 
   @override

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/home_store.dart';
 import '../../ui/buttons.dart';
+import '../../ui/closing.dart';
 import '../../ui/form.dart';
 import '../../ui/inputs.dart';
 import '../../ui/tokens.dart';
@@ -27,7 +28,7 @@ class _NewFoodSheetState extends State<NewFoodSheet> with FormSubmit {
   // Không chọn sẵn loại: loại quyết định số ngày bảo quản, để nhầm thì hạn gợi ý sai.
   Future<void> _save() => submit({'categoryId': _categoryId == null ? 'Chọn loại để app gợi ý hạn dùng' : null, 'unitId': _unitId == null ? 'Chọn đơn vị' : null, 'name': null}, () async {
     final added = await widget.store.addFood(widget.name, _categoryId!, _unitId!);
-    if (mounted) Navigator.of(context).pop(added);
+    close(added);
   });
 
   @override

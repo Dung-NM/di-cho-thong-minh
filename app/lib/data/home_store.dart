@@ -8,11 +8,13 @@ import 'catalog.dart';
 import 'dates.dart';
 import 'fridge.dart';
 import 'local_store.dart';
+import 'meals.dart';
 import 'models.dart';
 import 'request_id.dart';
 import 'shopping.dart';
+import 'text.dart';
 
-/// Danh mục, tủ lạnh và danh sách mua của nhà. Mỗi thay đổi xong, máy chủ gửi lại tất cả.
+/// Danh mục, tủ lạnh, danh sách mua và bữa ăn của nhà. Mỗi thay đổi xong, máy chủ gửi lại tất cả.
 ///
 /// Đánh dấu đã mua thì khác: hiện ngay trên máy, xếp vào hàng chờ được lưu lại, rồi gửi khi có mạng (NFR-05).
 class HomeStore extends ChangeNotifier {
@@ -33,6 +35,12 @@ class HomeStore extends ChangeNotifier {
   /// Danh sách mua đã tính cả các việc còn chờ gửi.
   List<ShoppingList> lists = const [];
 
+  /// Xếp theo tên.
+  List<Recipe> recipes = const [];
+
+  /// Kế hoạch bữa ăn, xếp theo ngày rồi tới bữa. Công thức của mỗi bữa luôn có trong [recipes].
+  List<Meal> meals = const [];
+
   /// Lần gần nhất không tới được máy chủ; đồ đang hiện là đồ tải từ trước.
   String? error;
 
@@ -50,6 +58,11 @@ class HomeStore extends ChangeNotifier {
   bool _overlapped = false, _closed = false;
 
   ShoppingList? listOf(int id) => lists.where((l) => l.id == id).firstOrNull;
+  Recipe? recipeOf(int id) => recipes.where((r) => r.id == id).firstOrNull;
+  Meal? mealOf(int id) => meals.where((m) => m.id == id).firstOrNull;
+
+  /// Số người của lần xếp gần nhất, để khỏi chỉnh lại mỗi lần.
+  int get usualServings => meals.isEmpty ? kUsualServings : meals.reduce((a, b) => a.id > b.id ? a : b).servings;
 
   // ---------- Mở app ----------
 
@@ -115,6 +128,10 @@ class HomeStore extends ChangeNotifier {
     final j = data! as Json;
     fridge = Fridge.fromJson(j);
     _saved = [for (final l in (j['lists'] as List).cast<Json>()) ShoppingList.fromJson(l)];
+    // Dữ liệu bản cũ của app lưu trên máy chưa có hai phần này.
+    recipes = [for (final r in (j['recipes'] as List? ?? const []).cast<Json>()) Recipe.fromJson(r)]..sort((a, b) => plain(a.name).compareTo(plain(b.name)));
+    meals = [for (final m in (j['meals'] as List? ?? const []).cast<Json>()) Meal.fromJson(m)]
+      ..sort((a, b) => [a.day.compareTo(b.day), a.time.index - b.time.index, a.id - b.id].firstWhere((n) => n != 0, orElse: () => 0));
     _online();
     _show();
   }
@@ -241,6 +258,25 @@ class HomeStore extends ChangeNotifier {
   Future<void> updateLine(int listId, ShoppingItem item, double quantity, int unitId) =>
       _change(() => _api.put('/household/lists/$listId/items/${item.id}', {'version': item.version, 'quantity': quantity, 'unitId': unitId}));
   Future<void> removeLine(int listId, ShoppingItem item) => _change(() => _api.delete('/household/lists/$listId/items/${item.id}'));
+
+  // Công thức và kế hoạch bữa ăn.
+
+  /// [recipe] null là thêm mới. Trả về mã công thức.
+  Future<int> saveRecipe(Recipe? recipe, {required String name, required int servings, required String steps, required List<Ingredient> ingredients, required RequestKey request}) async {
+    final body = {'name': name, 'servings': servings, 'steps': steps, 'ingredients': [for (final i in ingredients) i.toJson()]};
+    if (recipe == null) return (await _change(() => _api.post('/household/recipes', {'requestId': request.of(jsonEncode(body)), ...body})))['recipeId'] as int;
+    await _change(() => _api.put('/household/recipes/${recipe.id}', {'version': recipe.version, ...body}));
+    return recipe.id;
+  }
+
+  Future<void> deleteRecipe(int id) => _change(() => _api.delete('/household/recipes/$id'));
+  Future<void> restoreRecipe(int id) => _change(() => _api.post('/household/recipes/$id/restore'));
+
+  Future<void> addMeal({required DateTime day, required MealTime time, required int recipeId, required int servings, required String requestId}) =>
+      _change(() => _api.post('/household/meals', {'requestId': requestId, 'date': formatDay(day), 'meal': time.name, 'recipeId': recipeId, 'servings': servings}));
+  Future<void> updateMeal(Meal meal, {required DateTime day, required int servings}) =>
+      _change(() => _api.put('/household/meals/${meal.id}', {'version': meal.version, 'date': formatDay(day), 'servings': servings}));
+  Future<void> removeMeal(int id) => _change(() => _api.delete('/household/meals/$id'));
 
   // ---------- Đánh dấu đã mua: không cần mạng ----------
 

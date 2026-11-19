@@ -46,6 +46,9 @@ class FakeServer {
 
   Map<String, dynamic> me;
   bool offline = false;
+
+  /// Giữ câu trả lời lại tới khi xong, để thử lúc máy chủ trả lời chậm.
+  Completer<void>? hold;
   final on = <String, FutureOr<http.Response> Function(Map<String, dynamic> body)>{};
   final calls = <String>[];
 
@@ -56,6 +59,7 @@ class FakeServer {
     client: MockClient((r) async {
       final key = '${r.method} ${r.url.path}';
       calls.add(key);
+      await hold?.future;
       if (offline) throw const SocketException('tắt');
       final handler = on[key];
       final body = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
@@ -231,12 +235,14 @@ Map<String, dynamic> itemJson(int id, int foodId, num quantity, int unitId, {Str
 };
 
 /// Cùng dạng với GET /household/data. Mặc định là nhà mới: tủ trống, chưa có danh sách.
-Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], Map<String, dynamic>? catalog}) => {
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], Map<String, dynamic>? catalog}) => {
   'catalog': catalog ?? catalogJson(),
   'items': items,
   'usual': usual,
   'common': [7, 1, 10, 8, 2],
   'lists': lists,
+  'recipes': recipes,
+  'meals': meals,
 };
 
 /// Tủ có đủ bốn nhóm.

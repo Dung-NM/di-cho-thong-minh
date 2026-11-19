@@ -11,6 +11,7 @@ import '../../data/request_id.dart';
 import '../../data/shopping.dart';
 import '../../data/text.dart';
 import '../../ui/buttons.dart';
+import '../../ui/closing.dart';
 import '../../ui/food_art.dart';
 import '../../ui/headers.dart';
 import '../../ui/overlays.dart';
@@ -93,7 +94,7 @@ class _ListPageState extends State<ListPage> {
   }
 
   void _leave(String message, {bool deleted = false}) {
-    if (mounted) Navigator.of(context).pop<ListClosed>((message: message, deleted: deleted));
+    close((message: message, deleted: deleted));
   }
 
   // ---------- Thêm, sửa món ----------
