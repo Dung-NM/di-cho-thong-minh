@@ -10,6 +10,7 @@ import 'fridge.dart';
 import 'local_store.dart';
 import 'meals.dart';
 import 'models.dart';
+import 'plan_needs.dart';
 import 'request_id.dart';
 import 'shopping.dart';
 import 'text.dart';
@@ -277,6 +278,26 @@ class HomeStore extends ChangeNotifier {
   Future<void> updateMeal(Meal meal, {required DateTime day, required int servings}) =>
       _change(() => _api.put('/household/meals/${meal.id}', {'version': meal.version, 'date': formatDay(day), 'servings': servings}));
   Future<void> removeMeal(int id) => _change(() => _api.delete('/household/meals/$id'));
+
+  /// Đồ cần mua cho các bữa từ [from] đến [to]. Món đã đánh dấu mua mà chưa gửi thì gửi trước, kẻo tính thiếu đồ trong tủ.
+  Future<PlanNeeds> planNeeds(DateTime from, DateTime to) async {
+    if (_marks.isNotEmpty) await _flush();
+    final data = await _change(() => _api.post('/household/plan/needs', {'startsOn': formatDay(from), 'endsOn': formatDay(to)}));
+    return PlanNeeds.fromJson(data['needs'] as Json);
+  }
+
+  /// Trả về mã danh sách nháp vừa lưu.
+  Future<int> savePlanList(PlanNeeds needs, String name, List<({int foodId, double quantity, int unitId})> lines, String requestId) async =>
+      (await _change(
+        () => _api.post('/household/plan/list', {
+          'requestId': requestId,
+          'name': name,
+          'startsOn': formatDay(needs.startsOn),
+          'endsOn': formatDay(needs.endsOn),
+          'stamp': needs.stamp,
+          'items': [for (final l in lines) {'foodId': l.foodId, 'quantity': l.quantity, 'unitId': l.unitId}],
+        }),
+      ))['listId'] as int;
 
   // ---------- Đánh dấu đã mua: không cần mạng ----------
 

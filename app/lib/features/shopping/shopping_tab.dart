@@ -17,16 +17,19 @@ import 'new_list_sheet.dart';
 
 /// Các danh sách mua của nhà (FR-03).
 class ShoppingTab extends StatefulWidget {
-  const ShoppingTab({super.key, required this.store, required this.today});
+  const ShoppingTab({super.key, required this.store, required this.today, required this.onFromPlan});
 
   final HomeStore store;
   final ValueListenable<DateTime> today;
 
+  /// Tạo danh sách từ kế hoạch bữa ăn (FR-12).
+  final VoidCallback onFromPlan;
+
   @override
-  State<ShoppingTab> createState() => _ShoppingTabState();
+  State<ShoppingTab> createState() => ShoppingTabState();
 }
 
-class _ShoppingTabState extends State<ShoppingTab> {
+class ShoppingTabState extends State<ShoppingTab> {
   HomeStore get _store => widget.store;
 
   Future<void> _refresh() async {
@@ -38,13 +41,17 @@ class _ShoppingTabState extends State<ShoppingTab> {
   }
 
   Future<void> _create() async {
-    final id = await showAppSheet<int>(context, title: 'Danh sách mới', child: NewListSheet(store: _store, today: widget.today.value));
-    if (id != null && mounted) await _open(id, adding: true);
+    final done = await showAppSheet<NewListResult>(context, title: 'Danh sách mới', child: NewListSheet(store: _store, today: widget.today.value));
+    if (done == null || !mounted) return;
+    done.listId == null ? widget.onFromPlan() : await _open(done.listId!, adding: true);
   }
 
-  Future<void> _open(int id, {bool adding = false}) async {
-    if (!adding) _store.refreshQuietly().ignore(); // người khác có thể vừa đánh dấu
-    final done = await Navigator.of(context).push<ListClosed>(MaterialPageRoute(builder: (_) => ListPage(store: _store, listId: id, today: widget.today, adding: adding)));
+  /// Mở danh sách nháp vừa lưu từ kế hoạch.
+  void openSaved(int id) => _open(id, notice: 'Đã lưu danh sách nháp').ignore();
+
+  Future<void> _open(int id, {bool adding = false, String? notice}) async {
+    if (!adding && notice == null) _store.refreshQuietly().ignore(); // người khác có thể vừa đánh dấu
+    final done = await Navigator.of(context).push<ListClosed>(MaterialPageRoute(builder: (_) => ListPage(store: _store, listId: id, today: widget.today, adding: adding, notice: notice)));
     if (done != null && mounted) showToast(context, done.message, onUndo: done.deleted ? () => _restore(id) : null);
   }
 

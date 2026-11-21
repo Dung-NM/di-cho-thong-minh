@@ -19,6 +19,20 @@ List<Map<String, dynamic>> homeRecipes() => [
   recipeJson(4, 'Ba chỉ rang', [(2, 400, 1)]),
 ];
 
+Map<String, dynamic> needJson(int foodId, int unitId, {required num need, num have = 0, required num buy, num? full, num? stock, num late = 0, List<(num, int)> other = const [], bool check = false}) => {
+  'foodId': foodId, 'unitId': unitId, 'need': need, 'have': have, 'buy': buy, 'full': full ?? need, 'stock': stock ?? have, 'late': late, 'check': check, //
+  'other': [for (final (quantity, unit) in other) {'quantity': quantity, 'unitId': unit}],
+};
+
+Map<String, dynamic> needsJson(List<Map<String, dynamic>> rows, {int? meals, int earlier = 0, String stamp = 'lan-1'}) => {'startsOn': '2026-12-27', 'endsOn': '2027-01-02', 'meals': meals ?? (rows.isEmpty ? 0 : 4), 'earlier': earlier, 'stamp': stamp, 'rows': rows};
+
+/// Đủ các kiểu dòng: khác đơn vị, thiếu, hết hạn trước ngày nấu, nhà không có, nhà đã đủ.
+Map<String, dynamic> weekNeeds() => needsJson([
+  needJson(10, 1, need: 300, buy: 300, other: [(2, 5)], check: true),
+  needJson(1, 1, need: 750, have: 200, buy: 550), needJson(6, 1, need: 1600, have: 800, buy: 800, late: 300), needJson(2, 1, need: 400, buy: 400, late: 750), needJson(7, 5, need: 1.5, buy: 2, full: 2), //
+  needJson(9, 6, need: 3, have: 3, buy: 0, full: 3, stock: 6), needJson(8, 8, need: 1, have: 1, buy: 0, full: 1),
+]);
+
 List<Map<String, dynamic>> weekMeals() => [
   mealJson(1, '2026-12-27', 'dinner', 1),
   mealJson(2, '2026-12-28', 'lunch', 3, servings: 2),
@@ -41,12 +55,16 @@ class MealServer extends FakeServer {
   final _done = <String, int>{};
   int _next = 100;
 
+  /// Danh sách mua, và kết quả tính từ kế hoạch mà máy chủ thật đã trả cho tình huống đang thử.
+  final lists = <Map<String, dynamic>>[];
+  Map<String, dynamic> needs = needsJson([]);
+
   /// Lần gửi tới làm xong nhưng app không nghe được trả lời.
   bool dropNext = false;
 
   http.Response _reply([Map<String, dynamic> more = const {}]) {
     final alive = {for (final r in recipes) r['id']};
-    return jsonResponse({'data': {...fridgeJson(items: items, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog), ...more}});
+    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog), ...more}});
   }
 
   Map<String, dynamic>? _find(List<Map<String, dynamic>> rows, int id) => rows.where((r) => r['id'] == id).firstOrNull;
@@ -57,14 +75,27 @@ class MealServer extends FakeServer {
       (catalog['foods'] as List).add(food);
       return jsonResponse({'data': {'food': food, 'existed': false}}, 201);
     }
-    if (!key.contains('/household/recipes') && !key.contains('/household/meals')) return null;
+    if (!key.contains('/household/recipes') && !key.contains('/household/meals') && !key.contains('/household/plan')) return null;
     sent.add({'call': key, ...body});
-    final reply = _run(key, body);
+    final reply = key.contains('/plan') ? _plan(key, body) : _run(key, body);
     if (dropNext) {
       dropNext = false;
       throw const SocketException('đứt sau');
     }
     return reply;
+  }
+
+  http.Response _plan(String key, Map<String, dynamic> body) {
+    if (key.endsWith('needs')) return _reply({'needs': {...needs, 'startsOn': body['startsOn'], 'endsOn': body['endsOn']}});
+    final again = _done[body['requestId']];
+    if (again != null) return _reply({'listId': again});
+    if (body['stamp'] != needs['stamp']) return errorResponse(409, 'plan_changed', 'Tủ hoặc kế hoạch vừa thay đổi nên app đã tính lại. Bạn xem lại rồi lưu nhé.');
+    final id = _done[body['requestId'] as String] = ++_next;
+    lists.insert(0, {
+      'id': id, 'name': body['name'], 'startsOn': body['startsOn'], 'endsOn': body['endsOn'], 'status': 'draft', 'fromPlan': true, //
+      'items': [for (final i in (body['items'] as List).cast<Map<String, dynamic>>()) {...i, 'id': ++_next, 'version': 1, 'bought': null}],
+    });
+    return _reply({'listId': id});
   }
 
   http.Response _run(String key, Map<String, dynamic> body) {

@@ -1,3 +1,4 @@
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/dates.dart';
@@ -9,7 +10,10 @@ import '../../ui/form.dart';
 import '../../ui/inputs.dart';
 import '../../ui/tokens.dart';
 
-/// Tạo danh sách cho một ngày hoặc cả tuần. Trả về mã danh sách mới.
+/// [listId] null là người dùng muốn lấy từ kế hoạch bữa ăn.
+typedef NewListResult = ({int? listId});
+
+/// Tạo danh sách cho một ngày hoặc cả tuần.
 class NewListSheet extends StatefulWidget {
   const NewListSheet({super.key, required this.store, required this.today});
 
@@ -47,7 +51,7 @@ class _NewListSheetState extends State<NewListSheet> with FormSubmit {
 
   Future<void> _save() => submit({'name': checkFilled(_name.text, 'Nhập tên danh sách')}, () async {
     final id = await widget.store.createList(_name.text, _from, _to, _request.of((_name.text, _from, _to)));
-    close(id);
+    close((listId: id));
   });
 
   @override
@@ -73,6 +77,8 @@ class _NewListSheetState extends State<NewListSheet> with FormSubmit {
       ),
       const SizedBox(height: 20),
       PrimaryButton('Chọn món', busy: busy, onPressed: _save),
+      const SizedBox(height: 8),
+      SecondaryButton('Lấy từ kế hoạch bữa ăn', icon: LucideIcons.calendarDays, onPressed: busy ? null : () => close((listId: null))),
     ],
   );
 }

@@ -7,7 +7,7 @@ import { convert, round3 } from '../rules/units.js';
 import { readExpiry, readFood, readPlace, readUnit, remember } from './fridge.js';
 import { once } from './once.js';
 
-const MAX_ITEMS = 200;
+export const MAX_ITEMS = 200;
 const MAX_MARKS = 100;
 const MAX_SPAN = 14;
 const MAX_CLOSED = 50;
@@ -18,7 +18,7 @@ const UNDO_WINDOW = '2 minutes';
 /** Danh sách đang dùng đứng trước, rồi tới các danh sách đã đóng gần đây nhất. `location` trống là món không còn trong tủ. */
 export const allLists = (household) =>
   query(
-    `SELECT l.id, l.name, l.starts_on AS "startsOn", l.ends_on AS "endsOn", l.status,
+    `SELECT l.id, l.name, l.starts_on AS "startsOn", l.ends_on AS "endsOn", l.status, l.from_plan AS "fromPlan",
         COALESCE((SELECT json_agg(json_build_object('id', i.id, 'foodId', i.food_id, 'quantity', i.quantity, 'unitId', i.unit_id, 'version', i.version,
             'bought', CASE WHEN i.bought_at IS NOT NULL THEN json_build_object('key', i.bought_key, 'quantity', i.bought_quantity, 'price', i.price,
               'location', x.location, 'expiresOn', x.expires_on, 'estimated', x.expiry_source IS NOT DISTINCT FROM 'estimated') END) ORDER BY i.id)
@@ -32,7 +32,7 @@ export const allLists = (household) =>
 
 // ---------- Cả danh sách ----------
 
-const readName = (body) => readText(body, 'name', { max: 80, empty: 'Nhập tên danh sách' });
+export const readName = (body) => readText(body, 'name', { max: 80, empty: 'Nhập tên danh sách' });
 
 /** Khóa danh sách để các thay đổi trên nó lần lượt vào. Hoàn thành hoặc đã hủy thì không sửa được nữa (BR-07). */
 async function openList(household, id, statuses = ['draft', 'shopping']) {
@@ -43,15 +43,20 @@ async function openList(household, id, statuses = ['draft', 'shopping']) {
   return list;
 }
 
-/** Trả về mã danh sách mới; gửi lại cùng một mã lần gửi thì nhận lại đúng danh sách đó. */
-export async function create(user, household, body) {
-  const key = readKey(body, 'requestId');
-  const name = readName(body);
+export function readSpan(body) {
   const startsOn = readDate(body, 'startsOn', 'Ngày bắt đầu chưa đúng');
   const endsOn = readDate(body, 'endsOn', 'Ngày kết thúc chưa đúng');
   const span = daysBetween(startsOn, endsOn);
   if (span < 0) fail(400, 'invalid', 'Ngày kết thúc phải từ ngày bắt đầu trở đi', 'endsOn');
   if (span >= MAX_SPAN) fail(400, 'invalid', `Mỗi danh sách dài tối đa ${MAX_SPAN} ngày`, 'endsOn');
+  return { startsOn, endsOn };
+}
+
+/** Trả về mã danh sách mới; gửi lại cùng một mã lần gửi thì nhận lại đúng danh sách đó. */
+export async function create(user, household, body) {
+  const key = readKey(body, 'requestId');
+  const name = readName(body);
+  const { startsOn, endsOn } = readSpan(body);
   return tx(() => once(household, key, async () => (await one(
     'INSERT INTO shopping_lists (household_id, name, starts_on, ends_on, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id',
     [household.id, name, startsOn, endsOn, user.id],

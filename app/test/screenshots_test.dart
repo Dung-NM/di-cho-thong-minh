@@ -254,4 +254,24 @@ void main() {
     await tester.tap(find.text('Hành tây'));
     await shot(tester, 'sua_nguyen_lieu');
   });
+
+  testWidgets('ảnh danh sách từ kế hoạch: chọn ngày, xem trước', (tester) async {
+    usePhone(tester);
+    await openApp(tester, server: MealServer()..needs = weekNeeds());
+    await openTab(tester, 'Bữa ăn');
+    await tester.tap(find.text('Tạo danh sách mua'));
+    await shot(tester, 'chon_ngay_mua');
+    await tester.tap(find.text('Xem trước'));
+    await shot(tester, 'can_mua');
+  });
+
+  testWidgets('ảnh danh sách từ kế hoạch: tủ đã đủ', (tester) async {
+    usePhone(tester);
+    await openApp(tester, server: MealServer()..needs = needsJson([needJson(9, 6, need: 3, have: 3, buy: 0, stock: 6), needJson(8, 8, need: 1, have: 1, buy: 0)]));
+    await openTab(tester, 'Bữa ăn');
+    await tester.tap(find.text('Tạo danh sách mua'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem trước'));
+    await shot(tester, 'tu_da_du');
+  });
 }

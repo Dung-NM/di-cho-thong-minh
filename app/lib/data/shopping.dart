@@ -84,15 +84,19 @@ class ShoppingList {
       startsOn = parseDay(j['startsOn'] as String),
       endsOn = parseDay(j['endsOn'] as String),
       status = ListStatus.values.byName(j['status'] as String),
+      fromPlan = j['fromPlan'] as bool? ?? false, // dữ liệu bản cũ lưu trên máy chưa có
       items = [for (final x in (j['items'] as List).cast<Json>()) ShoppingItem.fromJson(x)];
 
-  ShoppingList._(ShoppingList l, this.items) : id = l.id, name = l.name, startsOn = l.startsOn, endsOn = l.endsOn, status = l.status;
+  ShoppingList._(ShoppingList l, this.items) : id = l.id, name = l.name, startsOn = l.startsOn, endsOn = l.endsOn, status = l.status, fromPlan = l.fromPlan;
 
   final int id;
   final String name;
   final DateTime startsOn;
   final DateTime endsOn;
   final ListStatus status;
+
+  /// Tạo từ kế hoạch bữa ăn (FR-12).
+  final bool fromPlan;
   final List<ShoppingItem> items;
 
   int get boughtCount => items.where((i) => i.bought != null).length;

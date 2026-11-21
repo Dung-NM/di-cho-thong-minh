@@ -5,16 +5,21 @@
 
 export const round3 = (n) => Math.round((n + Number.EPSILON) * 1000) / 1000;
 
+/** Đơn vị gốc của một lượng và số để nhân sang đó. */
+export function baseOf(unit, conversions = []) {
+  if (unit.kind !== 'count') return { base: unit.kind, factor: unit.factor };
+  const own = conversions.find((c) => c.unitId === unit.id);
+  return own ? { base: own.kind, factor: own.factor } : { base: `unit:${unit.id}`, factor: 1 };
+}
+
 /**
  * Đưa về đơn vị gốc: g cho khối lượng, ml cho thể tích, chính đơn vị đó nếu không quy đổi được.
  * Hai lượng cùng món cộng trừ được với nhau khi và chỉ khi có cùng `base`.
  */
 export function toBase(quantity, unit, conversions = []) {
   if (!(quantity > 0)) throw new RangeError('Số lượng phải lớn hơn 0'); // BR-01
-  if (unit.kind !== 'count') return { quantity: round3(quantity * unit.factor), base: unit.kind };
-  const own = conversions.find((c) => c.unitId === unit.id);
-  if (own) return { quantity: round3(quantity * own.factor), base: own.kind };
-  return { quantity: round3(quantity), base: `unit:${unit.id}` };
+  const { base, factor } = baseOf(unit, conversions);
+  return { quantity: round3(quantity * factor), base };
 }
 
 /** Đổi một lượng sang đơn vị khác của cùng món. Null khi không quy đổi được (BR-02). */

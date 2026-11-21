@@ -635,6 +635,83 @@ class DayPicker extends StatelessWidget {
   }
 }
 
+/// Chọn một khoảng trong 14 ngày tới. Ngày đầu và ngày cuối nền xanh đậm, các ngày ở giữa nền nhạt.
+class DayRangePicker extends StatelessWidget {
+  const DayRangePicker({super.key, required this.today, required this.from, required this.to, required this.marked, required this.onTap});
+
+  static const _count = 14;
+
+  final DateTime today;
+  final DateTime from;
+  final DateTime to;
+
+  /// Những ngày có chấm bên dưới.
+  final Set<DateTime> marked;
+  final ValueChanged<DateTime> onTap;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final columns = (box.maxWidth / kMinTouch).floor().clamp(4, 7); // máy hẹp thì mỗi hàng ít ngày hơn
+        return Wrap(children: [for (var i = 0; i < _count; i++) SizedBox(width: box.maxWidth / columns - 0.001, child: _day(addDays(today, i)))]);
+      },
+    ),
+  );
+
+  Widget _day(DateTime day) {
+    final edge = day == from || day == to, inside = !day.isBefore(from) && !day.isAfter(to), dot = marked.contains(day);
+    final color = edge ? AppColors.surface : AppColors.ink;
+    return Semantics(
+      button: true,
+      selected: inside,
+      label: '${weekdayShort(day)} ${shortDate(day)}${dot ? ', có món' : ''}',
+      excludeSemantics: true,
+      onTap: () => onTap(day),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(day),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 72),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: edge
+                  ? AppColors.green
+                  : inside
+                  ? AppColors.goodBackground
+                  : AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.field),
+              border: Border.all(color: edge ? AppColors.green : AppColors.controlBorder),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(day == today ? 'Nay' : weekdayShort(day), style: AppText.nav.copyWith(color: color)),
+                Text('${day.day}', style: AppText.section.copyWith(color: color)),
+                const SizedBox(height: 2),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: !dot
+                        ? const Color(0x00000000)
+                        : edge
+                        ? AppColors.surface
+                        : AppColors.green,
+                  ),
+                  child: const SizedBox.square(dimension: 6),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// "Nấu cho 4 người", bấm cộng trừ để đổi.
 class PeopleLine extends StatelessWidget {
   const PeopleLine({super.key, required this.label, required this.value, required this.onChanged, this.min = 1, this.max = 100});

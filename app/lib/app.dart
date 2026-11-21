@@ -10,6 +10,8 @@ import 'features/account/login_page.dart';
 import 'features/family_tab.dart';
 import 'features/fridge/fridge_tab.dart';
 import 'features/meals/meals_tab.dart';
+import 'features/meals/plan_dates_page.dart';
+import 'features/meals/plan_needs_page.dart';
 import 'features/offline_page.dart';
 import 'features/shopping/shopping_tab.dart';
 import 'ui/bottom_nav.dart';
@@ -111,6 +113,7 @@ class _HomeShellState extends State<HomeShell> {
 
   // Mỗi tab một nơi hiện thông báo, để thông báo nằm đúng tab và không che nút chính.
   final _messengers = [for (final _ in _items) GlobalKey<ScaffoldMessengerState>()];
+  final _shopping = GlobalKey<ShoppingTabState>(), _meals = GlobalKey<MealsTabState>();
   late final _today = Today(widget.now);
   late final _store = HomeStore(
     widget.session.api,
@@ -153,6 +156,19 @@ class _HomeShellState extends State<HomeShell> {
     if (index == 3) widget.session.refreshQuietly();
   }
 
+  /// Tạo danh sách mua từ kế hoạch, mở được từ hai tab; xong thì về đúng tab có kết quả.
+  Future<void> _fromPlan() async {
+    final done = await Navigator.of(context).push<PlanDone>(MaterialPageRoute(builder: (_) => PlanDatesPage(store: _store, today: _today.value)));
+    if (done == null || !mounted) return;
+    if (done.listId case final id?) {
+      _select(0);
+      _shopping.currentState!.openSaved(id);
+    } else if (done.openPlan) {
+      _select(2);
+      _meals.currentState!.showPlan();
+    }
+  }
+
   /// Ngưỡng nhắc hạn nằm trong dữ liệu gia đình nên lấy lại cả hai.
   Future<void> _refreshFridge() async {
     widget.session.refreshQuietly().ignore();
@@ -173,14 +189,14 @@ class _HomeShellState extends State<HomeShell> {
           index: _index,
           children: [
             for (final (i, tab) in [
-              ShoppingTab(store: _store, today: _today),
+              ShoppingTab(key: _shopping, store: _store, today: _today, onFromPlan: _fromPlan),
               ListenableBuilder(
                 listenable: widget.session,
                 builder: (context, _) => widget.session.stage != Stage.ready
                     ? const SizedBox() // đang chuyển sang màn khác
                     : FridgeTab(store: _store, today: today, warnDays: widget.session.household.warnDays, onRefresh: _refreshFridge),
               ),
-              MealsTab(store: _store, today: today),
+              MealsTab(key: _meals, store: _store, today: today, onFromPlan: _fromPlan),
               FamilyTab(session: widget.session, store: _store),
             ].indexed)
               ScaffoldMessenger(key: _messengers[i], child: tab),

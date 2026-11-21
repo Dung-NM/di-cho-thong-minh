@@ -31,7 +31,7 @@ typedef ListClosed = ({String message, bool deleted});
 
 /// Một danh sách mua: soạn khi là nháp, đánh dấu khi đang mua, chỉ xem khi đã đóng (BR-07).
 class ListPage extends StatefulWidget {
-  const ListPage({super.key, required this.store, required this.listId, required this.today, this.adding = false});
+  const ListPage({super.key, required this.store, required this.listId, required this.today, this.adding = false, this.notice});
 
   final HomeStore store;
   final int listId;
@@ -41,6 +41,9 @@ class ListPage extends StatefulWidget {
 
   /// Mở luôn màn chọn món, cho danh sách vừa tạo.
   final bool adding;
+
+  /// Câu báo hiện ngay khi mở.
+  final String? notice;
 
   @override
   State<ListPage> createState() => _ListPageState();
@@ -65,6 +68,7 @@ class _ListPageState extends State<ListPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.notice case final text?) WidgetsBinding.instance.addPostFrameCallback((_) => _toast(text));
     if (widget.adding) WidgetsBinding.instance.addPostFrameCallback((_) => _add());
   }
 

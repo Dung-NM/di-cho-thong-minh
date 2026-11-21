@@ -29,9 +29,12 @@ class Panel extends StatelessWidget {
 
 /// Một dòng trong [Panel]: hình, tên, ghi chú, phần bên phải.
 class ListRow extends StatelessWidget {
-  const ListRow({super.key, required this.title, this.subtitle, this.leading, this.detail, this.below, this.trailing, this.onTap, this.showChevron = false, this.selected = false});
+  const ListRow({super.key, required this.title, this.subtitle, this.leading, this.detail, this.below, this.trailing, this.onTap, this.showChevron = false, this.selected = false, this.struck = false});
 
   final String title;
+
+  /// Dòng đã bị bỏ ra: tên mờ và gạch ngang.
+  final bool struck;
   final String? subtitle;
 
   /// Thay cho [subtitle] khi ghi chú có nhiều màu.
@@ -63,7 +66,7 @@ class ListRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(title, style: AppText.rowTitle),
+                    Text(title, style: struck ? AppText.rowTitle.copyWith(color: AppColors.muted, decoration: TextDecoration.lineThrough) : AppText.rowTitle),
                     if (subtitle != null) ...[const SizedBox(height: 2), Text(subtitle!, style: AppText.small)],
                     if (detail != null) ...[const SizedBox(height: 2), detail!],
                   ],

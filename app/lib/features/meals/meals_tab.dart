@@ -14,7 +14,6 @@ import '../../ui/panels.dart';
 import '../../ui/states.dart';
 import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
-import '../not_ready.dart';
 import '../store_status.dart';
 import 'add_meal_page.dart';
 import 'dish_tile.dart';
@@ -25,16 +24,19 @@ import 'recipe_page.dart';
 
 /// Kế hoạch bữa ăn (FR-11) và công thức của nhà (FR-10).
 class MealsTab extends StatefulWidget {
-  const MealsTab({super.key, required this.store, required this.today});
+  const MealsTab({super.key, required this.store, required this.today, required this.onFromPlan});
 
   final HomeStore store;
   final DateTime today;
 
+  /// Tạo danh sách mua từ kế hoạch (FR-12).
+  final VoidCallback onFromPlan;
+
   @override
-  State<MealsTab> createState() => _MealsTabState();
+  State<MealsTab> createState() => MealsTabState();
 }
 
-class _MealsTabState extends State<MealsTab> {
+class MealsTabState extends State<MealsTab> {
   final _query = TextEditingController();
   bool _onPlan = true;
   int _page = 0;
@@ -46,6 +48,12 @@ class _MealsTabState extends State<MealsTab> {
     _query.dispose();
     super.dispose();
   }
+
+  /// Về kế hoạch của tuần này.
+  void showPlan() => setState(() {
+    _onPlan = true;
+    _page = 0;
+  });
 
   Future<void> _refresh() async {
     try {
@@ -123,7 +131,7 @@ class _MealsTabState extends State<MealsTab> {
       action: _store.fridge == null
           ? NothingYet.retryButton(_store)
           : _onPlan
-          ? PrimaryButton('Tạo danh sách mua', icon: LucideIcons.shoppingBasket, onPressed: notReady(context, 'Tạo danh sách mua'))
+          ? PrimaryButton('Tạo danh sách mua', icon: LucideIcons.shoppingBasket, onPressed: widget.onFromPlan)
           : PrimaryButton('Thêm công thức', icon: LucideIcons.plus, onPressed: _newRecipe),
     ),
   );

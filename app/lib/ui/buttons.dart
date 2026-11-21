@@ -120,11 +120,14 @@ class TickCircle extends StatelessWidget {
 }
 
 class LinkButton extends StatelessWidget {
-  const LinkButton(this.label, {super.key, required this.onPressed, this.color = AppColors.green});
+  const LinkButton(this.label, {super.key, required this.onPressed, this.color = AppColors.green, this.semanticLabel});
 
   final String label;
   final VoidCallback? onPressed;
   final Color color;
+
+  /// Đọc cho trình đọc màn hình khi có nhiều nút cùng chữ.
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) => TextButton(
@@ -137,7 +140,7 @@ class LinkButton extends StatelessWidget {
       textStyle: AppText.label,
       shape: _shape,
     ),
-    child: Text(label),
+    child: Text(label, semanticsLabel: semanticLabel),
   );
 }
 

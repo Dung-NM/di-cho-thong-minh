@@ -5,6 +5,7 @@ import * as catalog from './services/catalog.js';
 import * as fridge from './services/fridge.js';
 import * as households from './services/households.js';
 import * as meals from './services/meals.js';
+import * as plan from './services/plan.js';
 import * as shopping from './services/shopping.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
@@ -110,6 +111,15 @@ export function routes() {
   r.post('/household/meals', async (req, res) => {
     await meals.addMeal(req.household, req.body);
     await whole(req, res, {}, 201);
+  });
+  // Xem trước không đổi gì, nhưng gửi kèm mọi dữ liệu của nhà để tên món luôn khớp.
+  r.post('/household/plan/needs', async (req, res) => {
+    const needs = await plan.preview(req.household, req.body);
+    await whole(req, res, { needs });
+  });
+  r.post('/household/plan/list', async (req, res) => {
+    const listId = await plan.save(req.user, req.household, req.body);
+    await whole(req, res, { listId }, 201);
   });
   for (const [method, path, change] of [
     ['put', 'lists/:id', shopping.rename],

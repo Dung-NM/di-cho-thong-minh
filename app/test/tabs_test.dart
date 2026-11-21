@@ -1,6 +1,5 @@
 import 'package:di_cho_thong_minh/data/dates.dart';
 import 'package:di_cho_thong_minh/data/meals.dart';
-import 'package:di_cho_thong_minh/ui/buttons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,19 +24,6 @@ void main() {
       expect(find.text(action), findsOneWidget);
       await expectTouchTargets(tester);
     }
-  });
-
-  testWidgets('nút chưa có chức năng nói rõ là chưa dùng được', (tester) async {
-    usePhone(tester);
-    await openApp(tester);
-    await openTab(tester, 'Bữa ăn');
-    await tester.tap(find.text('Tạo danh sách mua'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('chưa dùng được'), findsOneWidget);
-    await tester.pumpAndSettle();
-    final toast = tester.getRect(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first);
-    expect(toast.bottom, lessThanOrEqualTo(tester.getRect(find.byType(PrimaryButton).first).top), reason: 'thông báo không được che nút chính');
-    await tester.pumpAndSettle(const Duration(seconds: 1));
   });
 
   testWidgets('máy chủ tắt thì báo lỗi, bật lại rồi bấm Thử lại là vào được', (tester) async {

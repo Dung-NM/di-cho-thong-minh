@@ -65,7 +65,7 @@ test('FR-03: tạo danh sách theo ngày và theo tuần, gửi lại không th�
   const { create, all, call } = await home();
   const requestId = newKey();
   const { listId, lists } = ok(await create({ requestId, name: '  Đi chợ   27/12 ' }), 201);
-  assert.deepEqual(lists, [{ id: listId, name: 'Đi chợ 27/12', startsOn: today(), endsOn: today(), status: 'draft', items: [] }]);
+  assert.deepEqual(lists, [{ id: listId, name: 'Đi chợ 27/12', startsOn: today(), endsOn: today(), status: 'draft', fromPlan: false, items: [] }]);
   assert.equal(ok(await create({ requestId }), 201).listId, listId);
   const week = ok(await create({ endsOn: addDays(today(), 6) }), 201);
   assert.equal(week.lists.length, 2);
