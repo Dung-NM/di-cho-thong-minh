@@ -6,6 +6,7 @@ import 'package:di_cho_thong_minh/app.dart';
 import 'package:di_cho_thong_minh/data/api_client.dart';
 import 'package:di_cho_thong_minh/data/dates.dart';
 import 'package:di_cho_thong_minh/data/local_store.dart';
+import 'package:di_cho_thong_minh/data/reminder.dart';
 import 'package:di_cho_thong_minh/data/session.dart';
 import 'package:di_cho_thong_minh/data/token_store.dart';
 import 'package:di_cho_thong_minh/ui/inputs.dart';
@@ -127,13 +128,54 @@ Future<void> settleImages(WidgetTester tester) async {
 }
 
 /// Mở app; mặc định là đã đăng nhập và đã ở trong một gia đình.
-Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store, LocalStore? local, DateTime Function()? now}) async {
+Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store, LocalStore? local, Reminders reminders = const NoReminders(), DateTime Function()? now}) async {
   final session = Session((server ?? FakeServer()).api, store ?? MemoryTokenStore(signedIn ? 'the' : null), local ?? MemoryLocalStore());
-  await tester.pumpWidget(DiChoApp(session: session, now: now ?? () => kToday));
+  await tester.pumpWidget(DiChoApp(session: session, reminders: reminders, now: now ?? () => kToday));
   await tester.pump();
   await tester.pump();
   await tester.pump();
   return session;
+}
+
+/// Phần Android giả của việc nhắc hạn.
+class FakeReminders implements Reminders {
+  FakeReminders({this.allowed = true, this.canAsk = false, this.offered = false, this.fromNotification = false, this.accept = true});
+
+  bool allowed, canAsk, offered, fromNotification;
+
+  /// Người dùng có đồng ý trong hộp hỏi của Android không.
+  bool accept;
+  final calls = <String>[];
+  final _opened = ValueNotifier(0);
+
+  void tapNotification() {
+    fromNotification = true;
+    _opened.value++;
+  }
+
+  @override
+  Listenable get opened => _opened;
+  @override
+  Future<void> turnOn() async => calls.add('turnOn');
+  @override
+  Future<void> turnOff() async => calls.add('turnOff');
+  @override
+  Future<ReminderStatus> status() async => (allowed: allowed, canAsk: canAsk, offered: offered);
+  @override
+  Future<void> markOffered() async => offered = true;
+  @override
+  Future<void> enable() async {
+    calls.add('enable');
+    if (canAsk) allowed = accept;
+    canAsk = false;
+  }
+
+  @override
+  Future<bool> takeOpened() async {
+    final was = fromNotification;
+    fromNotification = false;
+    return was;
+  }
 }
 
 /// Ô nhập theo nhãn phía trên nó.

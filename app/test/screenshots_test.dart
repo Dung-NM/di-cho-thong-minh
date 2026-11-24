@@ -157,6 +157,19 @@ void main() {
     await shot(tester, 'them_mon_moi');
   });
 
+  testWidgets('ảnh nhắc hết hạn: mời bật thông báo, máy đang tắt, mở từ thông báo', (tester) async {
+    usePhone(tester);
+    final reminders = FakeReminders(allowed: false, canAsk: true);
+    await openApp(tester, server: fridgeServer(), reminders: reminders);
+    await shot(tester, 'moi_bat_thong_bao');
+    await tester.tap(find.text('Không cần'));
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Gia đình');
+    await shot(tester, 'dang_tat_thong_bao');
+    reminders.tapNotification();
+    await shot(tester, 'sap_het_han');
+  });
+
   testWidgets('ảnh ngưỡng nhắc hạn', (tester) async {
     usePhone(tester);
     await openApp(tester);

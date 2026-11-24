@@ -31,12 +31,24 @@ class FridgeTab extends StatefulWidget {
   final Future<void> Function() onRefresh;
 
   @override
-  State<FridgeTab> createState() => _FridgeTabState();
+  State<FridgeTab> createState() => FridgeTabState();
 }
 
-class _FridgeTabState extends State<FridgeTab> {
+class FridgeTabState extends State<FridgeTab> {
   final _query = TextEditingController();
   final _filter = ValueNotifier(const FridgeFilter());
+
+  /// Chỉ các món sắp hết hạn, mở từ thông báo.
+  static const _reminded = FridgeFilter(freshness: Freshness.expiring);
+
+  /// Người dùng tới từ thông báo và chưa đổi bộ lọc.
+  bool get _fromReminder => identical(_filter.value, _reminded);
+
+  void showExpiring() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _query.clear();
+    _filter.value = _reminded;
+  }
 
   HomeStore get _store => widget.store;
 
@@ -148,6 +160,14 @@ class _FridgeTabState extends State<FridgeTab> {
             child: Column(
               children: [
                 ...storeNotes(_store, offline: 'Chưa kết nối được máy chủ. Đây là đồ tải từ lần trước.${_store.waiting == 0 ? '' : ' ${_store.waiting} món vừa đánh dấu ở danh sách mua sẽ vào tủ khi có mạng.'}'),
+                if (_fromReminder && groups.isNotEmpty) ...[
+                  NoteBox(
+                    icon: LucideIcons.bell,
+                    text: 'Đây là các món sắp hết hạn. Chạm vào món để đổi hạn hoặc lấy ra.',
+                    action: LinkButton('Xem cả tủ', onPressed: _clearFilter),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   children: [
                     Expanded(
@@ -196,11 +216,13 @@ class _FridgeTabState extends State<FridgeTab> {
     padding: const EdgeInsets.fromLTRB(32, 48, 32, 0),
     child: Column(
       children: [
-        Text('Không tìm thấy món nào', textAlign: TextAlign.center, style: AppText.sheetTitle),
+        Text(_fromReminder ? 'Không còn món nào sắp hết hạn' : 'Không tìm thấy món nào', textAlign: TextAlign.center, style: AppText.sheetTitle),
         const SizedBox(height: 12),
-        Text('Thử tên khác hoặc bỏ bớt bộ lọc.', textAlign: TextAlign.center, style: AppText.body.copyWith(color: AppColors.muted)),
-        const SizedBox(height: 8),
-        LinkButton('Bỏ hết bộ lọc', onPressed: _clearFilter),
+        if (!_fromReminder) ...[
+          Text('Thử tên khác hoặc bỏ bớt bộ lọc.', textAlign: TextAlign.center, style: AppText.body.copyWith(color: AppColors.muted)),
+          const SizedBox(height: 8),
+        ],
+        LinkButton(_fromReminder ? 'Xem cả tủ' : 'Bỏ hết bộ lọc', onPressed: _clearFilter),
       ],
     ),
   );

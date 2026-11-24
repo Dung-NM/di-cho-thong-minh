@@ -6,6 +6,7 @@ import * as fridge from './services/fridge.js';
 import * as households from './services/households.js';
 import * as meals from './services/meals.js';
 import * as plan from './services/plan.js';
+import * as reminders from './services/reminders.js';
 import * as shopping from './services/shopping.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
@@ -79,6 +80,8 @@ export function routes() {
     await households.setWarnDays(req.user, req.household, req.body);
     await me(req, res);
   });
+
+  r.post('/household/reminder', async (req, res) => send(res, { reminder: await reminders.take(req.user, req.household) }));
 
   // Mỗi thay đổi trả về mọi dữ liệu của nhà để app luôn khớp với máy chủ.
   const whole = async (req, res, more, status) => send(res, { ...(await fridge.everything(req.household)), ...more }, status);

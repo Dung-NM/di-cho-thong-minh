@@ -1,0 +1,25 @@
+[
+  { "name": "hết hạn hôm nay", "warnDays": 3, "items": [["Sữa tươi", 0]], "title": "1 món sắp hết hạn", "body": "Sữa tươi hết hạn hôm nay." },
+  { "name": "còn 3 ngày, ngưỡng 3 ngày", "warnDays": 3, "items": [["Thịt bò thăn", 3]], "title": "1 món sắp hết hạn", "body": "Thịt bò thăn còn 3 ngày." },
+  { "name": "còn 4 ngày, ngưỡng 3 ngày", "warnDays": 3, "items": [["Thịt bò thăn", 4]], "title": null, "body": null },
+  { "name": "quá hạn 1 ngày", "warnDays": 3, "items": [["Rau muống", -1]], "title": null, "body": null },
+  { "name": "muối để trống hạn", "warnDays": 14, "items": [["Muối", null]], "title": null, "body": null },
+  { "name": "tủ trống", "warnDays": 3, "items": [], "title": null, "body": null },
+  {
+    "name": "5 món trong một thông báo, gộp theo ngày, gần hết hạn trước",
+    "warnDays": 3,
+    "items": [["Thịt bò thăn", 2], ["Rau muống", 1], ["Sườn non", 1], ["Sữa tươi không đường", 0], ["Đậu phụ", 3], ["Muối", null], ["Cá lóc", 9], ["Thịt ba chỉ", -2]],
+    "title": "5 món sắp hết hạn",
+    "body": "Sữa tươi không đường hết hạn hôm nay. Rau muống, sườn non còn 1 ngày. Thịt bò thăn còn 2 ngày. Đậu phụ còn 3 ngày."
+  },
+  { "name": "ngưỡng của nhà là 1 ngày", "warnDays": 1, "items": [["Rau muống", 1], ["Đậu phụ", 2]], "title": "1 món sắp hết hạn", "body": "Rau muống còn 1 ngày." },
+  { "name": "cùng một món cất hai lần", "warnDays": 3, "items": [["Trứng gà", 2], ["Trứng gà", 2], ["Trứng gà", 0]], "title": "3 món sắp hết hạn", "body": "Trứng gà hết hạn hôm nay. Trứng gà (2 lần cất) còn 2 ngày." },
+  { "name": "tên viết hoa cả chữ thì giữ nguyên", "warnDays": 3, "items": [["Rau", 1], ["KFC", 1]], "title": "2 món sắp hết hạn", "body": "Rau, KFC còn 1 ngày." },
+  {
+    "name": "nhiều quá thì ghi 12 món đầu",
+    "warnDays": 3,
+    "items": [["A1", 0], ["A2", 0], ["A3", 0], ["A4", 0], ["A5", 0], ["A6", 0], ["A7", 0], ["A8", 0], ["A9", 0], ["A10", 0], ["A11", 0], ["A12", 1], ["A13", 1], ["A14", 2]],
+    "title": "14 món sắp hết hạn",
+    "body": "A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11 hết hạn hôm nay. A12 còn 1 ngày. Và 2 món khác."
+  }
+]

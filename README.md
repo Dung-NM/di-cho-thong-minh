@@ -24,6 +24,13 @@ Chạy trên điện thoại thật cắm cáp: `adb reverse tcp:3000 tcp:3000` 
 Chưa nối hộp thư: mã xác minh email và mã đặt lại mật khẩu in ở cửa sổ máy chủ. Đặt `NODE_ENV=production` thì
 không in mã nữa; trước khi đưa lên mạng phải nối hộp thư ở `backend/src/lib/mailer.js`.
 
+## Nhắc hết hạn
+
+Điện thoại tự hẹn khoảng 8 giờ sáng (`app/android/.../Reminders.kt`), tới giờ thì chạy nền `remindMain` trong
+`app/lib/main.dart` để hỏi máy chủ; mất mạng thì tính theo dữ liệu giữ trên máy. Câu nhắc viết ở hai nơi,
+`backend/src/rules/reminder.js` và `app/lib/data/reminder.dart`, cùng kiểm bằng `backend/test/reminder_cases.json`.
+Thêm kênh nhắc mới thì thêm một `ReminderChannel` vào danh sách trong `remindMain`.
+
 ## Quản trị viên
 
 Quản trị viên sửa danh mục chung ở tab Gia đình, mục Danh mục thực phẩm. Cấp quyền theo email đã đăng ký;
@@ -42,6 +49,7 @@ Danh mục có sẵn và nguồn của số ngày bảo quản nằm trong `back
 ```
 cd backend && npm test
 cd app && flutter analyze && flutter test
+cd app/android && ./gradlew :app:testDebugUnitTest     # giờ nhắc; cần JAVA_HOME, dùng được bản kèm Android Studio
 ```
 
 Ảnh chuẩn của các màn nằm ở `app/test/goldens`, chỉ so được trên Windows; chụp lại bằng

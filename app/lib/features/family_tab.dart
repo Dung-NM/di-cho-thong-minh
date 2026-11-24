@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,10 +18,14 @@ import 'account/sign_out.dart';
 import 'catalog/catalog_page.dart';
 
 class FamilyTab extends StatelessWidget {
-  const FamilyTab({super.key, required this.session, required this.store});
+  const FamilyTab({super.key, required this.session, required this.store, required this.muted, required this.onUnmute});
 
   final Session session;
   final HomeStore store;
+
+  /// Điện thoại đang không cho hiện thông báo, nên có nhắc cũng không ai thấy.
+  final ValueListenable<bool> muted;
+  final VoidCallback onUnmute;
 
   Future<void> _try(BuildContext context, Future<void> Function() run, [String? done]) async {
     String? message = done;
@@ -56,7 +61,7 @@ class FamilyTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: session,
+    listenable: Listenable.merge([session, muted]),
     builder: (context, _) {
       if (session.stage != Stage.ready) return const SizedBox(); // đang chuyển sang màn khác
       final h = session.household;
@@ -110,6 +115,13 @@ class FamilyTab extends StatelessWidget {
                     showChevron: h.isOwner,
                     onTap: h.isOwner ? () => _warnDays(context, h.warnDays) : null,
                   ),
+                  if (muted.value)
+                    ListRow(
+                      leading: const _RowIcon(LucideIcons.bellOff),
+                      title: 'Điện thoại đang tắt thông báo',
+                      subtitle: 'Bạn sẽ không được nhắc đồ sắp hết hạn',
+                      trailing: LinkButton('Bật', semanticLabel: 'Bật thông báo', onPressed: onUnmute),
+                    ),
                   if (session.me.isAdmin)
                     ListRow(
                       leading: const _RowIcon(LucideIcons.tags),
@@ -211,7 +223,7 @@ class _WarnDaysFormState extends State<_WarnDaysForm> with FormSubmit {
         ),
       ),
       const SizedBox(height: 8),
-      Text('Món còn từ 0 đến $_days ngày nằm ở nhóm Sắp hết hạn trong tủ của cả nhà. Chọn từ 1 đến 14 ngày.', style: AppText.small),
+      Text('Chọn từ 1 đến 14 ngày. Khoảng 8 giờ sáng, mỗi người trong nhà nhận nhiều nhất một thông báo, gộp hết các món sắp hết hạn.', style: AppText.small),
       const SizedBox(height: 16),
       PrimaryButton('Lưu', busy: busy, onPressed: _save),
     ],

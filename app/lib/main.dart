@@ -1,9 +1,28 @@
+import 'dart:ui';
+
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
 import 'data/api_client.dart';
 import 'data/local_store.dart';
+import 'data/phone_reminders.dart';
+import 'data/reminder.dart';
 import 'data/session.dart';
 import 'data/token_store.dart';
 
-void main() => runApp(DiChoApp(session: Session(ApiClient(), SecureTokenStore(), FileLocalStore())));
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(DiChoApp(session: Session(ApiClient(), SecureTokenStore(), FileLocalStore()), reminders: PhoneReminders()));
+}
+
+/// Android gọi mỗi sáng khi tới giờ nhắc, app không hiện lên (ReminderReceiver.kt).
+@pragma('vm:entry-point')
+Future<void> remindMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  try {
+    await runReminder(api: ApiClient(timeout: const Duration(seconds: 8)), tokens: SecureTokenStore(), local: FileLocalStore(), channels: const [PhoneChannel()]);
+  } finally {
+    await PhoneChannel.done();
+  }
+}
