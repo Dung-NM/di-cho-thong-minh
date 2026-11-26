@@ -223,7 +223,7 @@ class _WarnDaysFormState extends State<_WarnDaysForm> with FormSubmit {
         ),
       ),
       const SizedBox(height: 8),
-      Text('Chọn từ 1 đến 14 ngày. Khoảng 8 giờ sáng, mỗi người trong nhà nhận nhiều nhất một thông báo, gộp hết các món sắp hết hạn.', style: AppText.small),
+      Text(kIsWeb ? 'Chọn từ 1 đến 14 ngày. Món còn từng ấy ngày trở xuống được đánh dấu sắp hết hạn trong tủ.' : 'Chọn từ 1 đến 14 ngày. Khoảng 8 giờ sáng, mỗi người trong nhà nhận nhiều nhất một thông báo, gộp hết các món sắp hết hạn.', style: AppText.small),
       const SizedBox(height: 16),
       PrimaryButton('Lưu', busy: busy, onPressed: _save),
     ],

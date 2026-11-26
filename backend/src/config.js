@@ -12,6 +12,8 @@ export const config = {
   databaseUrl: env.DATABASE_URL || '',
   // "memory://" dùng cho kiểm thử: dữ liệu mất khi tắt.
   dataDir: env.DATA_DIR || path.join(root, 'data', 'pgdata'),
+  // Bản web của app (flutter build web). Chưa đóng gói thì máy chủ chỉ phục vụ app Android.
+  webDir: env.WEB_DIR || path.join(root, '..', 'app', 'build', 'web'),
   timezone: 'Asia/Ho_Chi_Minh',
   // Chỉ in mã xác minh ra cửa sổ khi chạy trên máy, không bao giờ in trên máy chủ thật.
   printCodes: env.NODE_ENV !== 'production',

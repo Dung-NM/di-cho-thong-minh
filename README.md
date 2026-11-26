@@ -5,8 +5,19 @@ App Android giúp cả nhà lên thực đơn, đi chợ và dùng hết đồ t
 | Thư mục | Nội dung |
 |---|---|
 | `backend/` | Máy chủ Node + Express, PostgreSQL (chạy trên máy thì dùng bản nhúng PGlite, không phải cài) |
-| `app/` | App Flutter, chỉ Android |
+| `app/` | App Flutter: Android, và bản web để demo |
 | `design/` | Nguồn của bản thiết kế giao diện đã duyệt |
+
+## Demo trên laptop
+
+Bấm đúp `Chay demo.bat`. Trình duyệt tự mở http://127.0.0.1:3000 với một gia đình mẫu; đóng cửa sổ lệnh là tắt.
+Đăng nhập bằng `lan@example.com` (chủ hộ, quản trị danh mục) hoặc `minh@example.com` (thành viên), mật khẩu `matkhau123`.
+Muốn demo hai người cùng lúc thì mở thêm một cửa sổ ẩn danh.
+
+- `Lam moi du lieu mau.bat` xóa dữ liệu demo rồi tạo lại theo ngày hôm nay. Dữ liệu demo nằm riêng ở `backend/data/demo`.
+- Sửa mã trong `app/` thì lần chạy sau tự đóng gói lại bản web (khoảng một phút). Cần có Node và Flutter trên máy.
+- Bản web là cùng một app Flutter với bản Android, trên màn hình rộng thì nằm trong khung cỡ điện thoại
+  (`app/lib/ui/phone_frame.dart`). Khác bản Android: không báo hết hạn khi đã đóng trang, và cần máy chủ đang chạy mới mở được.
 
 ## Chạy trên máy
 

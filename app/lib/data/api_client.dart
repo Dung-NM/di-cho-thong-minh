@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Lỗi khi gọi máy chủ. [message] đọc được ngay cho người dùng.
@@ -23,11 +24,13 @@ class ApiException implements Exception {
 
 /// Gọi máy chủ. Thành công trả về phần `data`, còn lại ném [ApiException].
 class ApiClient {
-  ApiClient({http.Client? client, this.baseUrl = defaultBaseUrl, this.timeout = const Duration(seconds: 10)}) : _http = client ?? http.Client();
+  ApiClient({http.Client? client, String? baseUrl, this.timeout = const Duration(seconds: 10)}) : _http = client ?? http.Client(), baseUrl = baseUrl ?? _defaultBaseUrl;
 
   /// 10.0.2.2 là địa chỉ của máy tính khi nhìn từ máy ảo Android.
   /// Đổi lúc đóng gói: flutter build apk --dart-define=API_URL=https://...
-  static const defaultBaseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000');
+  /// Bản web do chính máy chủ đưa ra nên gọi lại đúng nơi đã mở trang.
+  static final _defaultBaseUrl = _setUrl.isNotEmpty ? _setUrl : (kIsWeb ? Uri.base.origin : 'http://10.0.2.2:3000');
+  static const _setUrl = String.fromEnvironment('API_URL');
 
   final http.Client _http;
   final String baseUrl;

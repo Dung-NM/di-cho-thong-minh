@@ -1,10 +1,11 @@
 import compression from 'compression';
 import express from 'express';
+import { config } from './config.js';
 import { one } from './db/index.js';
 import { ApiError } from './lib/errors.js';
 import { routes } from './routes.js';
 
-export function createApp() {
+export function createApp({ webDir = config.webDir } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(compression()); // sóng ở chợ thường yếu
@@ -15,6 +16,9 @@ export function createApp() {
     await one('SELECT 1 AS ok');
     res.json({ data: { status: 'ok' } });
   });
+
+  // Trình duyệt hỏi lại mỗi lần mở, để không giữ bản web cũ sau khi đóng gói lại.
+  app.use(express.static(webDir, { cacheControl: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
   app.use(routes());
 

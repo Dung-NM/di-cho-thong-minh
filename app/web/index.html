@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi" translate="no">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="description" content="Lên thực đơn, đi chợ và dùng hết đồ trong tủ lạnh.">
+  <meta name="theme-color" content="#CFE0CB">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>Đi chợ thông minh</title>
+  <style>
+    /* Hiện trong lúc trình duyệt tải app, cùng màu với AppColors.desk và AppColors.muted. */
+    body { margin: 0; background: #CFE0CB; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #4C6355; font: 500 18px system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="loading">Đang mở Đi chợ thông minh…</div>
+  <script>
+    addEventListener('flutter-first-frame', () => document.getElementById('loading').remove());
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

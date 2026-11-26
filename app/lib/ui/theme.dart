@@ -18,6 +18,7 @@ ThemeData buildTheme() {
     scrim: AppColors.scrim,
   );
   return ThemeData(
+    platform: TargetPlatform.android, // bản web trên máy tính cũng giữ cỡ nút và cách chuyển màn của điện thoại
     colorScheme: scheme,
     fontFamily: AppText.family,
     scaffoldBackgroundColor: AppColors.ground,

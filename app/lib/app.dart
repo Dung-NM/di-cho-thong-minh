@@ -17,6 +17,7 @@ import 'features/offline_page.dart';
 import 'features/shopping/shopping_tab.dart';
 import 'ui/bottom_nav.dart';
 import 'ui/overlays.dart';
+import 'ui/phone_frame.dart';
 import 'ui/theme.dart';
 
 class DiChoApp extends StatefulWidget {
@@ -71,6 +72,8 @@ class _DiChoAppState extends State<DiChoApp> {
     navigatorObservers: [_routes],
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    scrollBehavior: const AppScrollBehavior(),
+    builder: (context, child) => PhoneFrame(child: child!),
     locale: const Locale('vi'),
     supportedLocales: const [Locale('vi')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

@@ -48,6 +48,10 @@ abstract final class AppColors {
   };
 
   static const scrim = Color(0x80101C14);
+
+  /// Bản web trên màn hình rộng: nền quanh khung điện thoại và bóng của khung.
+  static const desk = Color(0xFFCFE0CB);
+  static const deskShadow = Color(0x33101C14);
 }
 
 abstract final class AppRadius {
@@ -55,6 +59,7 @@ abstract final class AppRadius {
   static const button = 14.0;
   static const field = 12.0;
   static const sheet = 20.0;
+  static const frame = 28.0;
 }
 
 /// Vùng chạm nhỏ nhất của mọi nút.
