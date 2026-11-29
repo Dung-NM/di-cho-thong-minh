@@ -36,10 +36,19 @@ class HomeStore extends ChangeNotifier {
   /// Danh sách mua đã tính cả các việc còn chờ gửi.
   List<ShoppingList> lists = const [];
 
-  /// Xếp theo tên.
+  /// Công thức của nhà, xếp theo tên.
   List<Recipe> recipes = const [];
 
-  /// Kế hoạch bữa ăn, xếp theo ngày rồi tới bữa. Công thức của mỗi bữa luôn có trong [recipes].
+  /// Công thức có sẵn. Cái đang ẩn chỉ còn ở đây vì nhà đã xếp vào kế hoạch.
+  List<Recipe> library = const [];
+
+  /// Mọi món chọn được, của nhà lẫn có sẵn, xếp theo tên.
+  List<Recipe> dishes = const [];
+
+  /// Mã các công thức người này yêu thích.
+  Set<int> favourites = const {};
+
+  /// Kế hoạch bữa ăn, xếp theo ngày rồi tới bữa. Công thức của mỗi bữa luôn có trong [recipes] hoặc [library].
   List<Meal> meals = const [];
 
   /// Lần gần nhất không tới được máy chủ; đồ đang hiện là đồ tải từ trước.
@@ -59,7 +68,7 @@ class HomeStore extends ChangeNotifier {
   bool _overlapped = false, _closed = false;
 
   ShoppingList? listOf(int id) => lists.where((l) => l.id == id).firstOrNull;
-  Recipe? recipeOf(int id) => recipes.where((r) => r.id == id).firstOrNull;
+  Recipe? recipeOf(int id) => recipes.where((r) => r.id == id).firstOrNull ?? library.where((r) => r.id == id).firstOrNull;
   Meal? mealOf(int id) => meals.where((m) => m.id == id).firstOrNull;
 
   /// Số người của lần xếp gần nhất, để khỏi chỉnh lại mỗi lần.
@@ -131,6 +140,9 @@ class HomeStore extends ChangeNotifier {
     _saved = [for (final l in (j['lists'] as List).cast<Json>()) ShoppingList.fromJson(l)];
     // Dữ liệu bản cũ của app lưu trên máy chưa có hai phần này.
     recipes = [for (final r in (j['recipes'] as List? ?? const []).cast<Json>()) Recipe.fromJson(r)]..sort((a, b) => plain(a.name).compareTo(plain(b.name)));
+    library = [for (final r in (j['library'] as List? ?? const []).cast<Json>()) Recipe.fromJson(r, isShared: true)];
+    dishes = [...recipes, for (final r in library) if (!r.hidden) r]..sort((a, b) => plain(a.name).compareTo(plain(b.name)));
+    favourites = {...(j['favourites'] as List? ?? const []).cast<int>()};
     meals = [for (final m in (j['meals'] as List? ?? const []).cast<Json>()) Meal.fromJson(m)]
       ..sort((a, b) => [a.day.compareTo(b.day), a.time.index - b.time.index, a.id - b.id].firstWhere((n) => n != 0, orElse: () => 0));
     _online();
@@ -263,12 +275,23 @@ class HomeStore extends ChangeNotifier {
   // Công thức và kế hoạch bữa ăn.
 
   /// [recipe] null là thêm mới. Trả về mã công thức.
-  Future<int> saveRecipe(Recipe? recipe, {required String name, required int servings, required String steps, required List<Ingredient> ingredients, required RequestKey request}) async {
-    final body = {'name': name, 'servings': servings, 'steps': steps, 'ingredients': [for (final i in ingredients) i.toJson()]};
+  Future<int> saveRecipe(Recipe? recipe, RecipeDraft draft, RequestKey request) async {
+    final body = draft.toJson();
     if (recipe == null) return (await _change(() => _api.post('/household/recipes', {'requestId': request.of(jsonEncode(body)), ...body})))['recipeId'] as int;
     await _change(() => _api.put('/household/recipes/${recipe.id}', {'version': recipe.version, ...body}));
     return recipe.id;
   }
+
+  /// Các công thức trong một ngăn; phổ biến thì nhiều nhà nấu đứng trước.
+  List<Recipe> dishesIn(RecipeShelf shelf) => switch (shelf) {
+    RecipeShelf.all => dishes,
+    RecipeShelf.mine => recipes,
+    RecipeShelf.shared => [for (final r in dishes) if (r.isShared) r],
+    RecipeShelf.favourite => [for (final r in dishes) if (favourites.contains(r.id)) r],
+    RecipeShelf.popular => [for (final r in dishes) if (r.homes > 0) r]..sort((a, b) => b.homes != a.homes ? b.homes - a.homes : plain(a.name).compareTo(plain(b.name))),
+  };
+
+  Future<void> setFavourite(int id, bool on) => _change(() => _api.put('/household/recipes/$id/favourite', {'favourite': on}));
 
   Future<void> deleteRecipe(int id) => _change(() => _api.delete('/household/recipes/$id'));
   Future<void> restoreRecipe(int id) => _change(() => _api.post('/household/recipes/$id/restore'));

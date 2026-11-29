@@ -18,18 +18,25 @@ import '../../ui/tokens.dart';
 import '../food/amount_editor.dart';
 import '../food/food_tile.dart';
 import '../food/pick_page.dart';
+import 'recipe_admin.dart';
 
 /// Giữ luôn [food]: món có thể biến mất khỏi danh mục trong lúc màn này còn mở.
 typedef _Line = ({Food food, double quantity, int unitId});
 
 /// Thêm hoặc sửa công thức (FR-10). Trả về mã công thức khi đã lưu.
 class RecipeEditPage extends StatefulWidget {
-  const RecipeEditPage({super.key, required this.store, this.recipe, this.name = ''});
+  const RecipeEditPage({super.key, required this.store, this.recipe, this.copyOf, this.name = '', this.admin});
 
   final HomeStore store;
 
   /// Null là thêm mới.
   final Recipe? recipe;
+
+  /// Công thức có sẵn đang chép thành bản của nhà.
+  final Recipe? copyOf;
+
+  /// Có thì đang sửa kho công thức có sẵn thay vì công thức của nhà; đóng lại thì trả về câu báo.
+  final RecipeAdmin? admin;
 
   /// Tên điền sẵn cho công thức mới.
   final String name;
@@ -47,6 +54,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
   /// Bản trên máy chủ mà màn này đang sửa.
   Recipe? _base;
   int _servings = kUsualServings;
+  DishKind? _kind;
   List<_Line> _lines = const [];
   late Object _saved;
 
@@ -58,6 +66,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
     super.initState();
     _name.text = widget.name;
     if (widget.recipe case final r?) _load(r);
+    if (widget.copyOf case final r?) _fill(r);
     _saved = _content;
     for (final c in [_name, _steps]) {
       c.addListener(() => setState(() {})); // để biết đã ghi gì chưa khi bấm quay lại
@@ -74,14 +83,19 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
 
   void _load(Recipe r) {
     _base = r;
-    _name.text = r.name;
-    _steps.text = r.steps;
-    _servings = r.servings;
-    _lines = [for (final i in r.ingredients) (food: _catalog.foodOf(i.foodId), quantity: i.quantity, unitId: i.unitId)];
+    _fill(r);
     _saved = _content;
   }
 
-  Object get _content => (_name.text, _steps.text, _servings, [for (final l in _lines) '${l.food.id} ${l.quantity} ${l.unitId}'].join(','));
+  void _fill(Recipe r) {
+    _name.text = r.name;
+    _steps.text = r.steps;
+    _servings = r.servings;
+    _kind = r.kind;
+    _lines = [for (final i in r.ingredients) (food: _catalog.foodOf(i.foodId), quantity: i.quantity, unitId: i.unitId)];
+  }
+
+  Object get _content => (_name.text, _steps.text, _servings, _kind, [for (final l in _lines) '${l.food.id} ${l.quantity} ${l.unitId}'].join(','));
 
   /// Món vừa bị ẩn khỏi danh mục thì máy chủ không nhận, trừ khi công thức vốn đã có nó.
   bool _isGone(Food food) => !(_base?.ingredients.any((i) => i.foodId == food.id) ?? false) && !_catalog.foods.any((f) => f.id == food.id && !f.hidden);
@@ -105,6 +119,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
           action: (n) => 'Thêm $n nguyên liệu',
           unsaved: (n) => 'Bạn đã chọn $n nguyên liệu mà chưa thêm vào công thức.',
           taken: taken,
+          sharedOnly: widget.admin != null,
           start: (food) => (quantity: _catalog.unitOf(food.unitId).firstAmount, unitId: food.unitId, place: food.place),
           hint: (food, start) => taken.contains(food.id) ? 'Đã có trong công thức' : '${formatNumber(start.quantity)} ${_catalog.unitOf(start.unitId).name}',
           save: (picks, _) async => _setLines([..._lines, for (final MapEntry(:key, :value) in picks.entries) (food: _catalog.foodOf(key), quantity: value.quantity, unitId: value.unitId)]),
@@ -129,18 +144,15 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
     Recipe? changed;
     await submit({'name': checkFilled(_name.text, 'Đặt tên cho món'), 'ingredients': _lines.isEmpty ? 'Thêm ít nhất một nguyên liệu' : null, 'steps': null}, () async {
       try {
-        final id = await _store.saveRecipe(
-          _base,
-          name: _name.text,
-          servings: _servings,
-          steps: _steps.text,
-          ingredients: [for (final l in _lines) Ingredient(foodId: l.food.id, quantity: l.quantity, unitId: l.unitId)],
-          request: _request,
-        );
-        close(id);
+        final draft = (name: _name.text, servings: _servings, steps: _steps.text, kind: _kind, ingredients: [for (final l in _lines) Ingredient(foodId: l.food.id, quantity: l.quantity, unitId: l.unitId)]);
+        if (widget.admin case final admin?) {
+          await admin.save(_base, draft);
+          return close('Đã lưu ${_name.text.trim()}');
+        }
+        close(await _store.saveRecipe(_base, draft, _request));
       } on ApiException catch (e) {
         if (!mounted) return;
-        if (e.code == 'changed' && (changed = _store.recipeOf(_base!.id)) != null) return; // hỏi sau, khi nút đã thôi quay
+        if (e.code == 'changed' && (changed = widget.admin == null ? _store.recipeOf(_base!.id) : widget.admin!.recipeOf(_base!.id)) != null) return; // hỏi sau, khi nút đã thôi quay
         if (e.code == 'recipe_gone') {
           setState(() => _base = null);
           throw const ApiException('Công thức này vừa bị xóa ở máy khác. Bấm Lưu công thức lần nữa để lưu thành công thức mới.');
@@ -188,6 +200,31 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
     if (leave) close();
   }
 
+  // ---------- Quản trị viên ----------
+
+  Future<void> _adminDo(Future<void> Function() run, String done) => submit({}, () async {
+    await run();
+    close(done);
+  });
+
+  Future<void> _adminRemove(Recipe r) async {
+    final yes = await confirmSheet(context, title: 'Xóa ${r.name}?', message: 'Chưa có nhà nào dùng công thức này. Xóa rồi thì không lấy lại được.', confirm: 'Xóa hẳn', cancel: 'Giữ lại', danger: true);
+    if (yes && mounted) await _adminDo(() => widget.admin!.remove(r), 'Đã xóa ${r.name}');
+  }
+
+  List<Widget> _adminActions(Recipe r) => [
+    const SizedBox(height: 20),
+    SecondaryButton(
+      r.hidden ? 'Hiện lại' : 'Ẩn công thức này',
+      onPressed: busy ? null : () => _adminDo(() => widget.admin!.setHidden(r, !r.hidden), r.hidden ? 'Đã hiện lại ${r.name}' : 'Đã ẩn, nhà nào đang xếp món này vẫn giữ nguyên'),
+    ),
+    const SizedBox(height: 8),
+    if (r.inUse)
+      Text('Đang có nhà dùng công thức này nên chỉ ẩn, không xóa.', style: AppText.small)
+    else
+      SecondaryButton('Xóa công thức này', icon: LucideIcons.trash2, color: AppColors.danger, onPressed: busy ? null : () => _adminRemove(r)),
+  ];
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: _content == _saved || busy,
@@ -198,6 +235,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
       listenable: _store,
       builder: (context, _) => FormPage(
         title: widget.recipe == null ? 'Công thức mới' : 'Sửa công thức',
+        subtitle: widget.admin != null ? 'Mọi nhà đều thấy' : widget.copyOf != null ? 'Lưu thành bản của nhà' : null,
         controller: _scroll,
         action: PrimaryButton('Lưu công thức', busy: busy, onPressed: _save),
         children: [
@@ -214,6 +252,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
           const SizedBox(height: 14),
           PeopleLine(label: 'Công thức cho', value: _servings, onChanged: (n) => setState(() => _servings = n)),
           const SizedBox(height: 14),
+          ChoiceGroup<DishKind>(
+            label: 'Loại món',
+            options: {for (final k in DishKind.values) k: k.label},
+            selected: _kind,
+            onChanged: (k) => setState(() => _kind = k == _kind ? null : k), // bấm lần nữa là bỏ chọn
+          ),
+          const SizedBox(height: 18),
           Semantics(key: _ingredientsKey, header: true, child: Text('Nguyên liệu', style: AppText.section)),
           const SizedBox(height: 8),
           Panel(children: [for (var i = 0; i < _lines.length; i++) _row(i), _addButton()]),
@@ -230,6 +275,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> with FormSubmit {
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => clearError('steps'),
           ),
+          if (widget.admin != null) if (_base case final r?) ..._adminActions(r),
         ],
       ),
     ),

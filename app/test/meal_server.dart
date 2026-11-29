@@ -11,6 +11,16 @@ Map<String, dynamic> recipeJson(int id, String name, List<(int, num, int)> ingre
 
 Map<String, dynamic> mealJson(int id, String date, String meal, int recipeId, {int servings = 4, int version = 1}) => {'id': id, 'date': date, 'meal': meal, 'recipeId': recipeId, 'servings': servings, 'version': version};
 
+/// Công thức có sẵn cho mọi nhà.
+Map<String, dynamic> sharedJson(int id, String name, List<(int, num, int)> ingredients, {String kind = 'main', int homes = 0, bool hidden = false, bool inUse = false, int servings = 4, String steps = 'Nấu chín.'}) =>
+    {...recipeJson(id, name, ingredients, servings: servings, steps: steps), 'kind': kind, 'homes': homes, 'hidden': hidden, 'inUse': inUse};
+
+List<Map<String, dynamic>> someLibrary() => [
+  sharedJson(501, 'Phở bò', [(1, 400, 1), (9, 1, 6)], kind: 'onebowl', homes: 3, inUse: true, steps: 'Ninh xương lấy nước dùng.\nTrụng bánh phở.\nXếp thịt bò, chan nước dùng đang sôi.'),
+  sharedJson(502, 'Gà kho gừng', [(4, 1, 2), (9, 1, 6)], homes: 1),
+  sharedJson(503, 'Canh trứng cà chua', [(7, 2, 5), (10, 250, 1)], kind: 'soup'),
+];
+
 /// Các món trong bản thiết kế, theo danh mục rút gọn của kiểm thử.
 List<Map<String, dynamic>> homeRecipes() => [
   recipeJson(1, 'Canh chua cá lóc', [(6, 800, 1), (10, 200, 1)], steps: 'Làm sạch cá, cắt khúc, ướp muối 10 phút.\nNấu me với nước, lọc lấy nước chua.\nCho cá vào nấu chín, thêm dứa và cà chua.\nNêm vừa ăn, rắc hành lá rồi tắt bếp.'),
@@ -42,13 +52,14 @@ List<Map<String, dynamic>> weekMeals() => [
 
 /// Máy chủ giả làm đúng luật của máy chủ thật ở phần bữa ăn.
 class MealServer extends FakeServer {
-  MealServer({List<Map<String, dynamic>>? recipes, List<Map<String, dynamic>>? meals, List<Map<String, dynamic>>? items, Map<String, dynamic>? catalog})
+  MealServer({List<Map<String, dynamic>>? recipes, List<Map<String, dynamic>>? meals, List<Map<String, dynamic>>? items, Map<String, dynamic>? catalog, this.library = const []})
     : recipes = recipes ?? homeRecipes(), meals = meals ?? weekMeals(), items = items ?? [], catalog = catalog ?? catalogJson(), super() {
     on['GET /household/data'] = (_) => _reply();
     fallback = _handle;
   }
 
-  final List<Map<String, dynamic>> recipes, meals, items;
+  final List<Map<String, dynamic>> recipes, meals, items, library;
+  final favourites = <int>[];
   final Map<String, dynamic> catalog;
   final sent = <Map<String, dynamic>>[];
   final _deleted = <Map<String, dynamic>>[];
@@ -63,8 +74,8 @@ class MealServer extends FakeServer {
   bool dropNext = false;
 
   http.Response _reply([Map<String, dynamic> more = const {}]) {
-    final alive = {for (final r in recipes) r['id']};
-    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog), ...more}});
+    final alive = {for (final r in [...recipes, ...library]) r['id']};
+    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog, library: library, favourites: favourites), ...more}});
   }
 
   Map<String, dynamic>? _find(List<Map<String, dynamic>> rows, int id) => rows.where((r) => r['id'] == id).firstOrNull;
@@ -103,6 +114,10 @@ class MealServer extends FakeServer {
     final [_, _, kind, ...rest] = path.split('/');
     final id = rest.isEmpty ? 0 : int.parse(rest.first);
     final again = _done[body['requestId']];
+    if (path.endsWith('/favourite')) {
+      (body['favourite'] as bool) ? favourites.insert(0, id) : favourites.remove(id);
+      return _reply();
+    }
     if (kind == 'recipes') {
       if (again != null) return _reply({'recipeId': again});
       final old = _find(recipes, id);
@@ -118,7 +133,7 @@ class MealServer extends FakeServer {
       if (recipes.any((r) => r['id'] != id && (r['name'] as String).toLowerCase() == (body['name'] as String).trim().toLowerCase())) return errorResponse(409, 'duplicate', 'Nhà mình đã có công thức “${body['name']}”', field: 'name');
       final hidden = {for (final f in (catalog['foods'] as List).cast<Map<String, dynamic>>()) if (f['hidden'] as bool) f['id']};
       if (method == 'POST' && (body['ingredients'] as List).any((i) => hidden.contains((i as Map)['foodId']))) return errorResponse(409, 'food_gone', 'Có món không còn trong danh mục. Bạn xem lại rồi lưu tiếp nhé.');
-      final content = {for (final k in ['name', 'servings', 'steps', 'ingredients']) k: body[k]};
+      final content = {for (final k in ['name', 'servings', 'steps', 'kind', 'ingredients']) k: body[k]};
       if (method == 'POST') {
         recipes.add({'id': ++_next, ...content, 'version': 1});
         _done[body['requestId'] as String] = _next;

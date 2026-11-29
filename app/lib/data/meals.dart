@@ -33,10 +33,27 @@ class Ingredient {
   Json toJson() => {'foodId': foodId, 'quantity': quantity, 'unitId': unitId};
 }
 
-/// FR-10.
+/// Loại món, để xếp một bữa có đủ mặn, rau, canh. [name] là giá trị máy chủ dùng.
+enum DishKind {
+  main('Món mặn'),
+  vegetable('Món rau'),
+  soup('Canh'),
+  onebowl('Món một tô'),
+  light('Món nhẹ');
+
+  const DishKind(this.label);
+
+  final String label;
+}
+
+/// FR-10. [isShared] là công thức có sẵn cho mọi nhà, chỉ quản trị viên sửa được.
 class Recipe {
-  Recipe.fromJson(Json j)
+  Recipe.fromJson(Json j, {this.isShared = false})
     : id = j['id'] as int,
+      kind = j['kind'] == null ? null : DishKind.values.byName(j['kind'] as String),
+      hidden = j['hidden'] as bool? ?? false,
+      inUse = j['inUse'] as bool? ?? true,
+      homes = j['homes'] as int? ?? 0,
       name = j['name'] as String,
       servings = j['servings'] as int,
       steps = j['steps'] as String,
@@ -46,6 +63,14 @@ class Recipe {
   final int id;
   final String name;
   final int servings;
+  final DishKind? kind;
+  final bool isShared, hidden;
+
+  /// Có nhà đang dùng: quản trị viên chỉ ẩn được, không xóa được (BR-08).
+  final bool inUse;
+
+  /// Số nhà đang xếp món này vào kế hoạch.
+  final int homes;
 
   /// Mỗi dòng một bước.
   final String steps;
@@ -59,6 +84,26 @@ class Recipe {
     final quantity = people == servings ? i.quantity : tidyAmount(i.quantity * people / servings);
     return '${formatNumber(quantity)} ${fridge.catalog.unitOf(i.unitId).name}';
   }
+}
+
+/// Phần ghi được của một công thức.
+typedef RecipeDraft = ({String name, int servings, String steps, DishKind? kind, List<Ingredient> ingredients});
+
+extension RecipeDraftJson on RecipeDraft {
+  Json toJson() => {'name': name, 'servings': servings, 'steps': steps, 'kind': ?kind?.name, 'ingredients': [for (final i in ingredients) i.toJson()]};
+}
+
+/// Các ngăn của màn công thức.
+enum RecipeShelf {
+  all('Tất cả'),
+  mine('Của nhà'),
+  shared('Có sẵn'),
+  favourite('Yêu thích'),
+  popular('Phổ biến');
+
+  const RecipeShelf(this.label);
+
+  final String label;
 }
 
 /// Bớt phần lẻ sau khi chia theo số người: 833,333 g thành 833 g, 0,333 quả thành 0,33 quả.

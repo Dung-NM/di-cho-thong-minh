@@ -254,7 +254,7 @@ void main() {
 
   testWidgets('ảnh bữa ăn: công thức, xem, sửa', (tester) async {
     usePhone(tester);
-    await openApp(tester, server: MealServer());
+    await openApp(tester, server: MealServer(library: someLibrary())..favourites.add(502));
     await openTab(tester, 'Bữa ăn');
     await tester.tap(find.text('Công thức'));
     await shot(tester, 'cac_cong_thuc');

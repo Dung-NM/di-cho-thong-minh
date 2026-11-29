@@ -42,7 +42,7 @@ export async function forHousehold(household) {
       WHERE (f.household_id IS NULL OR f.household_id = $1)
         AND (f.hidden_at IS NULL OR EXISTS (SELECT 1 FROM fridge_items i WHERE i.food_id = f.id AND i.household_id = $1)
           OR EXISTS (SELECT 1 FROM shopping_items s JOIN shopping_lists l ON l.id = s.list_id WHERE s.food_id = f.id AND l.household_id = $1)
-          OR EXISTS (SELECT 1 FROM recipe_ingredients g JOIN recipes r ON r.id = g.recipe_id WHERE g.food_id = f.id AND r.household_id = $1))
+          OR EXISTS (SELECT 1 FROM recipe_ingredients g JOIN recipes r ON r.id = g.recipe_id WHERE g.food_id = f.id AND (r.household_id = $1 OR r.household_id IS NULL)))
       ORDER BY f.category_id, f.id`, [household.id]),
   };
 }

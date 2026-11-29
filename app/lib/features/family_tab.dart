@@ -16,6 +16,7 @@ import '../ui/tab_page.dart';
 import '../ui/tokens.dart';
 import 'account/sign_out.dart';
 import 'catalog/catalog_page.dart';
+import 'meals/recipe_admin.dart';
 
 class FamilyTab extends StatelessWidget {
   const FamilyTab({super.key, required this.session, required this.store, required this.muted, required this.onUnmute});
@@ -122,17 +123,24 @@ class FamilyTab extends StatelessWidget {
                       subtitle: 'Bạn sẽ không được nhắc đồ sắp hết hạn',
                       trailing: LinkButton('Bật', semanticLabel: 'Bật thông báo', onPressed: onUnmute),
                     ),
-                  if (session.me.isAdmin)
-                    ListRow(
-                      leading: const _RowIcon(LucideIcons.tags),
-                      title: 'Danh mục thực phẩm',
-                      subtitle: 'Chỉ quản trị viên thấy mục này',
-                      showChevron: true,
-                      onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => CatalogPage(api: session.api))),
-                    ),
                   ListRow(leading: const _RowIcon(LucideIcons.logOut), title: 'Đăng xuất', onTap: () => askSignOut(context, session, waiting: store.waiting)),
                 ],
               ),
+              if (session.me.isAdmin) ...[
+                const SizedBox(height: 20),
+                Semantics(header: true, child: Text('Quản trị', style: AppText.section)),
+                Text('Chỉ quản trị viên thấy phần này', style: AppText.small),
+                const SizedBox(height: 8),
+                Panel(
+                  children: [
+                    for (final (icon, title, page) in [
+                      (LucideIcons.tags, 'Danh mục thực phẩm', () => CatalogPage(api: session.api)),
+                      (LucideIcons.bookOpen, 'Công thức có sẵn', () => SharedRecipesPage(api: session.api, store: store)),
+                    ])
+                      ListRow(leading: _RowIcon(icon), title: title, showChevron: true, onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => page()))),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

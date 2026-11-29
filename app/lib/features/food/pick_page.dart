@@ -20,7 +20,7 @@ import 'new_food_sheet.dart';
 
 /// Chọn nhiều món một lần (FR-20), dùng cho cất vào tủ và thêm vào danh sách mua. Trả về câu báo khi xong.
 class PickPage extends StatefulWidget {
-  const PickPage({super.key, required this.store, required this.title, required this.action, required this.unsaved, required this.hint, required this.save, required this.done, this.search = 'Tìm món', this.taken = const {}, this.start});
+  const PickPage({super.key, required this.store, required this.title, required this.action, required this.unsaved, required this.hint, required this.save, required this.done, this.search = 'Tìm món', this.taken = const {}, this.start, this.sharedOnly = false});
 
   final HomeStore store;
   final String title;
@@ -46,6 +46,9 @@ class PickPage extends StatefulWidget {
 
   /// Lượng điền sẵn; mặc định theo lần mua trước.
   final Portion Function(Food food)? start;
+
+  /// Chỉ cho chọn món trong danh mục chung, không thêm món riêng của nhà.
+  final bool sharedOnly;
 
   @override
   State<PickPage> createState() => _PickPageState();
@@ -129,7 +132,9 @@ class _PickPageState extends State<PickPage> with FormSubmit {
   }
 
   /// Món vừa thêm đứng đầu loại của nó để thấy ngay.
-  List<Food> _foods() {
+  List<Food> _foods() => [for (final f in _choices()) if (!widget.sharedOnly || !f.isPrivate) f];
+
+  List<Food> _choices() {
     final c = _fridge.catalog;
     if (plain(_query.text).isNotEmpty) return [for (final f in c.search(_query.text)) if (!f.hidden) f];
     if (_category == null) return _fridge.usual;
@@ -185,7 +190,7 @@ class _PickPageState extends State<PickPage> with FormSubmit {
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 16)),
               if (foods.isNotEmpty) SliverPanel(count: foods.length, itemBuilder: (_, i) => _row(foods[i])) else SliverToBoxAdapter(child: _nothing(searching ? text : null)),
-              if (searching && !foods.any((f) => plain(f.name) == plain(text)))
+              if (searching && !widget.sharedOnly && !foods.any((f) => plain(f.name) == plain(text)))
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -207,7 +212,11 @@ class _PickPageState extends State<PickPage> with FormSubmit {
         Text(text == null ? 'Loại này chưa có món nào' : 'Không có “$text”', textAlign: TextAlign.center, style: AppText.sheetTitle),
         const SizedBox(height: 12),
         Text(
-          text == null ? 'Gõ tên món vào ô tìm để thêm món mới.' : 'Danh mục chưa có món này. Bạn thêm được ngay, chỉ nhà mình thấy.',
+          widget.sharedOnly
+              ? 'Thêm món này vào danh mục thực phẩm trước, rồi quay lại chọn.'
+              : text == null
+              ? 'Gõ tên món vào ô tìm để thêm món mới.'
+              : 'Danh mục chưa có món này. Bạn thêm được ngay, chỉ nhà mình thấy.',
           textAlign: TextAlign.center,
           style: AppText.body.copyWith(color: AppColors.muted),
         ),

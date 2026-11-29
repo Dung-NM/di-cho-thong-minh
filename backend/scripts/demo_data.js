@@ -10,6 +10,13 @@ export const ACCOUNTS = [
   { name: 'Minh', email: 'minh@example.com', about: 'thành viên' },
 ];
 
+/** Hai nhà khác, để có số liệu "nhà đang nấu" của các công thức có sẵn. */
+const NEIGHBOURS = [
+  { name: 'Hoa', email: 'hoa@example.com', home: 'Nhà Hoa', cooks: ['Thịt kho trứng', 'Phở bò', 'Canh mồng tơi nấu tôm', 'Rau muống luộc'] },
+  { name: 'Tùng', email: 'tung@example.com', home: 'Nhà Tùng', cooks: ['Phở bò', 'Thịt kho trứng', 'Canh trứng cà chua'] },
+];
+const FAVOURITES = ['Thịt kho trứng', 'Canh chua cá lóc'];
+
 /** [món, số lượng, số ngày nữa hết hạn]; không ghi ngày thì để app tự gợi ý. */
 const FRIDGE = [
   ['Đậu phụ', 3, 0], ['Rau muống', 1, 1], ['Thịt bò thăn', 400, 2], ['Cà chua', 500, 3], ['Sữa tươi không đường', 2, 5],
@@ -23,27 +30,27 @@ const BOUGHT = [['Cam sành', 1, 45_000], ['Thịt ba chỉ', 500, 85_000], ['Ch
 /** Đang mua dở: hai món đầu đã có trong giỏ. */
 const SHOPPING = [['Cải ngọt', 2, 20_000], ['Táo', 1, 60_000], ['Cá lóc', 700], ['Nấm rơm', 200], ['Gừng', 100], ['Bánh phở khô', 2]];
 
-/** Lần lượt: tên, số người, nguyên liệu, cách nấu, các bữa [mấy ngày nữa, bữa, số người]. */
+/** Lần lượt: tên, loại món, số người, nguyên liệu, cách nấu, các bữa [mấy ngày nữa, bữa, số người]. */
 const RECIPES = [
-  ['Thịt bò xào hành tây', 4, [['Thịt bò thăn', 400, 'g'], ['Hành tây', 2, 'củ'], ['Tỏi', 1, 'củ'], ['Hành lá', 20, 'g']],
+  ['Thịt bò xào hành tây', 'main', 4, [['Thịt bò thăn', 400, 'g'], ['Hành tây', 2, 'củ'], ['Tỏi', 1, 'củ'], ['Hành lá', 20, 'g']],
     ['Thái thịt bò mỏng ngang thớ, ướp nước mắm và tỏi băm 15 phút.', 'Xào thịt trên lửa lớn khoảng 2 phút cho tái rồi trút ra đĩa.', 'Xào hành tây 3 phút, cho thịt vào đảo đều.', 'Rắc hành lá, tắt bếp.'],
     [[0, 'dinner', 4]]],
-  ['Đậu phụ sốt cà chua', 4, [['Đậu phụ', 3, 'miếng'], ['Cà chua', 300, 'g'], ['Hành lá', 20, 'g']],
+  ['Đậu phụ sốt cà chua', 'main', 4, [['Đậu phụ', 3, 'miếng'], ['Cà chua', 300, 'g'], ['Hành lá', 20, 'g']],
     ['Cắt đậu miếng vuông, rán vàng các mặt.', 'Xào cà chua với chút muối cho nhừ thành sốt.', 'Cho đậu vào, đun lửa nhỏ 5 phút.', 'Rắc hành lá rồi dọn ra.'],
     [[0, 'lunch', 4], [4, 'dinner', 4]]],
-  ['Rau muống xào tỏi', 4, [['Rau muống', 1, 'bó'], ['Tỏi', 1, 'củ']],
+  ['Rau muống xào tỏi', 'vegetable', 4, [['Rau muống', 1, 'bó'], ['Tỏi', 1, 'củ']],
     ['Nhặt và rửa rau, để ráo.', 'Phi thơm nửa chỗ tỏi băm.', 'Xào rau trên lửa lớn 2 đến 3 phút, nêm nước mắm.', 'Cho nốt tỏi, đảo đều rồi tắt bếp.'],
     [[0, 'dinner', 4], [3, 'lunch', 4]]],
-  ['Trứng chiên cà chua', 2, [['Trứng gà', 3, 'quả'], ['Cà chua', 150, 'g'], ['Hành lá', 10, 'g']],
+  ['Trứng chiên cà chua', 'main', 2, [['Trứng gà', 3, 'quả'], ['Cà chua', 150, 'g'], ['Hành lá', 10, 'g']],
     ['Đánh tan trứng với chút muối và hành lá.', 'Xào cà chua cho mềm.', 'Đổ trứng vào, chiên lửa vừa tới khi vàng hai mặt.'],
     [[1, 'breakfast', 4]]],
-  ['Canh chua cá lóc', 4, [['Cá lóc', 700, 'g'], ['Dứa', 1, 'quả'], ['Cà chua', 200, 'g'], ['Me chua', 50, 'g'], ['Hành lá', 20, 'g']],
+  ['Canh chua cá lóc', 'soup', 4, [['Cá lóc', 700, 'g'], ['Dứa', 1, 'quả'], ['Cà chua', 200, 'g'], ['Me chua', 50, 'g'], ['Hành lá', 20, 'g']],
     ['Làm sạch cá, cắt khúc, ướp nước mắm 10 phút.', 'Đun sôi 1,5 lít nước với me, lọc bỏ hạt.', 'Cho cá vào nấu 10 phút, vớt bọt.', 'Thêm dứa và cà chua, nấu thêm 5 phút, nêm vừa ăn rồi rắc hành lá.'],
     [[1, 'dinner', 4]]],
-  ['Sườn xào chua ngọt', 4, [['Sườn non', 600, 'g'], ['Cà chua', 200, 'g'], ['Tỏi', 1, 'củ'], ['Đường', 50, 'g']],
+  ['Sườn xào chua ngọt', 'main', 4, [['Sườn non', 600, 'g'], ['Cà chua', 200, 'g'], ['Tỏi', 1, 'củ'], ['Đường', 50, 'g']],
     ['Chần sườn qua nước sôi, rửa sạch.', 'Rán sườn vàng đều.', 'Làm sốt từ cà chua, đường, nước mắm và tỏi.', 'Rim sườn trong sốt 15 phút tới khi cạn và bóng.'],
     [[2, 'dinner', 6]]],
-  ['Canh bí đỏ nấu tôm', 4, [['Bí đỏ', 500, 'g'], ['Tôm sú', 200, 'g'], ['Hành lá', 10, 'g']],
+  ['Canh bí đỏ nấu tôm', 'soup', 4, [['Bí đỏ', 500, 'g'], ['Tôm sú', 200, 'g'], ['Hành lá', 10, 'g']],
     ['Bóc vỏ tôm, băm sơ.', 'Xào tôm cho săn, đổ 1 lít nước vào đun sôi.', 'Cho bí đỏ cắt miếng vào nấu 10 phút tới khi mềm.', 'Nêm vừa ăn, rắc hành lá.'],
     [[2, 'lunch', 4], [5, 'dinner', 4]]],
 ];
@@ -64,19 +71,18 @@ export async function seedDemo(base) {
   const day = (plus) => addDays(today(), plus);
 
   // ---------- Hai người trong một nhà ----------
-  const tokens = [];
-  const send = mailer.send;
-  try {
-    for (const { name, email } of ACCOUNTS) {
-      let code;
-      mailer.send = async (mail) => void (code = mail.code);
+  const join = async ({ name, email }) => {
+    const send = mailer.send;
+    let code;
+    mailer.send = async (mail) => void (code = mail.code);
+    try {
       await call('POST', '/auth/register', null, { name, email, password: PASSWORD });
-      tokens.push((await call('POST', '/auth/verify', null, { email, password: PASSWORD, code })).token);
+    } finally {
+      mailer.send = send;
     }
-  } finally {
-    mailer.send = send;
-  }
-  const [lan, minh] = tokens;
+    return (await call('POST', '/auth/verify', null, { email, password: PASSWORD, code })).token;
+  };
+  const lan = await join(ACCOUNTS[0]), minh = await join(ACCOUNTS[1]);
   await query("UPDATE users SET system_role = 'admin' WHERE email = $1", [ACCOUNTS[0].email]);
   await call('POST', '/household', lan, { name: 'Nhà Lan' });
   await call('POST', '/household/invites', lan, { email: ACCOUNTS[1].email });
@@ -118,12 +124,26 @@ export async function seedDemo(base) {
   await call('POST', `/household/lists/${draft}/items`, lan, { requestId: key(), items: [['Gạo ST25', 10], ['Mì trứng', 5], ['Dầu ăn', 2]].map(line) });
 
   // ---------- Bữa ăn ----------
-  for (const [name, servings, ingredients, steps, meals] of RECIPES) {
+  for (const [name, kind, servings, ingredients, steps, meals] of RECIPES) {
     const { recipeId } = await call('POST', '/household/recipes', lan, {
-      requestId: key(), name, servings, steps: steps.join('\n'),
+      requestId: key(), name, kind, servings, steps: steps.join('\n'),
       ingredients: ingredients.map(([f, quantity, unit]) => ({ foodId: food(f).id, quantity, unitId: units.get(unit) ?? fail(unit) })),
     });
     for (const [plus, meal, people] of meals) await call('POST', '/household/meals', lan, { requestId: key(), date: day(plus), meal, recipeId, servings: people });
+  }
+
+  // ---------- Công thức có sẵn ----------
+  for (const who of NEIGHBOURS) {
+    const token = await join(who);
+    await call('POST', '/household', token, { name: who.home });
+    const { library } = await call('GET', '/household/data', token);
+    for (const [i, dish] of who.cooks.entries()) {
+      await call('POST', '/household/meals', token, { requestId: key(), date: day(i), meal: 'dinner', recipeId: (library.find((r) => r.name === dish) ?? fail(dish)).id, servings: 4 });
+    }
+  }
+  const mine = await call('GET', '/household/data', lan);
+  for (const dish of FAVOURITES) {
+    await call('PUT', `/household/recipes/${([...mine.recipes, ...mine.library].find((r) => r.name === dish) ?? fail(dish)).id}/favourite`, lan, { favourite: true });
   }
 }
 

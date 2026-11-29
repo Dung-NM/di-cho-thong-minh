@@ -207,12 +207,12 @@ test('NFR-02: nhà B không xem, sửa, lấy ra hay hoàn tác được đồ c
 
 test('món bị ẩn khỏi danh mục: đồ đang có vẫn đọc và sửa được, không cất thêm được', async () => {
   const { user, line, put, save } = await home();
-  const x = await put('Khoai tây', 500, 'g', 'pantry');
+  const x = await put('Táo', 500, 'g', 'pantry');
   await query('UPDATE foods SET hidden_at = now() WHERE id = $1', [x.foodId]);
   const f = await fridge(user);
   assert.equal(f.catalog.foods.find((y) => y.id === x.foodId).hidden, true);
   ok(await save(x, { quantity: 200 }));
-  expectError(await store(user, [line('Khoai tây', 1, 'kg', 'pantry')]), 409, 'food_gone');
+  expectError(await store(user, [line('Táo', 1, 'kg', 'pantry')]), 409, 'food_gone');
   assert.equal((await fridge(homeB)).catalog.foods.some((y) => y.id === x.foodId), false);
   await query('UPDATE foods SET hidden_at = NULL WHERE id = $1', [x.foodId]);
 });

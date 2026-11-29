@@ -277,13 +277,15 @@ Map<String, dynamic> itemJson(int id, int foodId, num quantity, int unitId, {Str
 };
 
 /// Cùng dạng với GET /household/data. Mặc định là nhà mới: tủ trống, chưa có danh sách.
-Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], Map<String, dynamic>? catalog}) => {
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], Map<String, dynamic>? catalog}) => {
   'catalog': catalog ?? catalogJson(),
   'items': items,
   'usual': usual,
   'common': [7, 1, 10, 8, 2],
   'lists': lists,
   'recipes': recipes,
+  'library': library,
+  'favourites': favourites,
   'meals': meals,
 };
 

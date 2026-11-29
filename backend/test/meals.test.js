@@ -47,7 +47,7 @@ async function home() {
 test('FR-10: lưu công thức đủ tên, số người, nguyên liệu theo thứ tự, cách nấu', async () => {
   const { recipe, line, beef } = await home();
   const r = await recipe({ name: '  Thịt bò   xào ', steps: ' 1. Thái bò\r\n\n2) Ướp 1.5 muỗng\n- Xào\n3 quả trứng ' });
-  assert.deepEqual(r, { id: r.id, name: 'Thịt bò xào', servings: 4, steps: 'Thái bò\nƯớp 1.5 muỗng\nXào\n3 quả trứng', version: 1, ingredients: beef().ingredients });
+  assert.deepEqual(r, { id: r.id, name: 'Thịt bò xào', servings: 4, steps: 'Thái bò\nƯớp 1.5 muỗng\nXào\n3 quả trứng', version: 1, kind: null, ingredients: beef().ingredients });
   assert.deepEqual((await recipe({ name: 'Món khác', steps: '', ingredients: [line('Hành tây', 0.5, 'củ'), line('Cà chua', 1, 'kg')] })).ingredients.map((i) => i.quantity), [0.5, 1]);
 });
 

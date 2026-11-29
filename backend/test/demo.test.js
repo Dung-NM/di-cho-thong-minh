@@ -32,7 +32,9 @@ test('dữ liệu mẫu: hai người chung nhà, có đồ sắp hết hạn, d
   assert.ok(lan.home.items.some((i) => i.expiresOn === today()));
   assert.deepEqual(lan.home.lists.map((l) => l.status).sort(), ['done', 'draft', 'shopping']);
   assert.ok(lan.home.meals.some((m) => m.date === today()));
-  assert.ok(lan.home.recipes.every((r) => r.steps && r.ingredients.length));
+  assert.ok(lan.home.recipes.every((r) => r.steps && r.kind && r.ingredients.length));
+  assert.deepEqual([lan.home.favourites.length, minh.home.favourites.length], [2, 0]);
+  assert.equal(Math.max(...lan.home.library.map((r) => r.homes)), 2, 'có món phổ biến để xem');
 });
 
 test('máy chủ đưa ra bản web, các đường dẫn dữ liệu vẫn như cũ', async () => {

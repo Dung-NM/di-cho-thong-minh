@@ -35,7 +35,7 @@ class RecipePage extends StatefulWidget {
   State<RecipePage> createState() => _RecipePageState();
 }
 
-enum _Menu { edit, delete }
+enum _Menu { edit, copy, delete }
 
 class _RecipePageState extends State<RecipePage> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
@@ -68,19 +68,25 @@ class _RecipePageState extends State<RecipePage> {
       child: Builder(
         builder: (context) => Column(
           children: [
-            SecondaryButton('Sửa công thức', icon: LucideIcons.pencil, onPressed: () => Navigator.of(context).pop(_Menu.edit)),
-            const SizedBox(height: 8),
-            SecondaryButton('Xóa công thức', icon: LucideIcons.trash2, color: AppColors.danger, onPressed: () => Navigator.of(context).pop(_Menu.delete)),
+            if (recipe.isShared) ...[
+              Text('Công thức có sẵn dùng chung cho mọi nhà. Muốn đổi thì lưu thành bản riêng của nhà mình.', style: AppText.small),
+              const SizedBox(height: 12),
+              SecondaryButton('Sửa thành bản của nhà', icon: LucideIcons.copy, onPressed: () => Navigator.of(context).pop(_Menu.copy)),
+            ] else ...[
+              SecondaryButton('Sửa công thức', icon: LucideIcons.pencil, onPressed: () => Navigator.of(context).pop(_Menu.edit)),
+              const SizedBox(height: 8),
+              SecondaryButton('Xóa công thức', icon: LucideIcons.trash2, color: AppColors.danger, onPressed: () => Navigator.of(context).pop(_Menu.delete)),
+            ],
           ],
         ),
       ),
     );
     if (choice == null || !mounted) return;
-    choice == _Menu.edit ? await _edit(recipe) : await _delete(recipe);
+    choice == _Menu.delete ? await _delete(recipe) : await _edit(recipe, copy: choice == _Menu.copy);
   }
 
-  Future<void> _edit(Recipe recipe) async {
-    final id = await Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => RecipeEditPage(store: _store, recipe: recipe)));
+  Future<void> _edit(Recipe recipe, {bool copy = false}) async {
+    final id = await Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => RecipeEditPage(store: _store, recipe: copy ? null : recipe, copyOf: copy ? recipe : null)));
     if (id == null || !mounted) return;
     setState(() => _id = id);
     _toast('Đã lưu công thức');
@@ -108,11 +114,45 @@ class _RecipePageState extends State<RecipePage> {
     }
   }
 
+  Future<void> _favourite(Recipe recipe, bool on) async {
+    try {
+      await _store.setFavourite(recipe.id, on);
+      _toast(on ? 'Đã thêm vào Yêu thích' : 'Đã bỏ khỏi Yêu thích');
+    } on ApiException catch (e) {
+      _toast(e.message);
+    }
+  }
+
   Future<void> _plan(Recipe recipe, int servings) async {
     final done = await Navigator.of(context).push<Outcome>(
       MaterialPageRoute(builder: (_) => AddMealPage(store: _store, today: widget.today, day: widget.today, servings: servings, recipeId: recipe.id)),
     );
     if (done != null) close(done);
+  }
+
+  Widget _actions(Recipe recipe) {
+    final on = _store.favourites.contains(recipe.id);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          selected: on,
+          child: AppIconButton(
+            icon: on ? Icons.favorite : LucideIcons.heart,
+            label: on ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích',
+            color: on ? AppColors.danger : AppColors.ink,
+            onPressed: () => _favourite(recipe, !on),
+          ),
+        ),
+        AppIconButton(icon: LucideIcons.ellipsisVertical, label: 'Tùy chọn công thức', onPressed: _busy ? null : () => _menu(recipe)),
+      ],
+    );
+  }
+
+  /// "Món mặn · Công thức có sẵn · 3 nhà đang nấu".
+  static String? _about(Recipe r) {
+    final parts = [?r.kind?.label, if (r.isShared) 'Công thức có sẵn', if (r.homes > 0) '${r.homes} nhà đang nấu'];
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   @override
@@ -135,12 +175,13 @@ class _RecipePageState extends State<RecipePage> {
       final people = _servings ?? recipe.servings, steps = recipe.stepList, fridge = _store.fridge!;
       return ActionPage(
         messenger: _messenger,
-        header: PageHeader(recipe.name, trailing: AppIconButton(icon: LucideIcons.ellipsisVertical, label: 'Tùy chọn công thức', onPressed: _busy ? null : () => _menu(recipe))),
+        header: PageHeader(recipe.name, trailing: _actions(recipe)),
         action: PrimaryButton('Thêm vào kế hoạch', busy: _busy, onPressed: () => _plan(recipe, people)),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           children: [
             PeopleLine(label: 'Nấu cho', value: people, onChanged: (n) => setState(() => _servings = n)),
+            if (_about(recipe) case final about?) ...[const SizedBox(height: 6), Text(about, style: AppText.small)],
             const SizedBox(height: 16),
             Semantics(header: true, child: Text('Nguyên liệu', style: AppText.section)),
             const SizedBox(height: 8),

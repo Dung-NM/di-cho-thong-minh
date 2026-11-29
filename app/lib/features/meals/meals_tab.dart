@@ -37,6 +37,8 @@ class MealsTab extends StatefulWidget {
 }
 
 class MealsTabState extends State<MealsTab> {
+  RecipeShelf _shelf = RecipeShelf.all;
+
   final _query = TextEditingController();
   bool _onPlan = true;
   int _page = 0;
@@ -182,8 +184,7 @@ class MealsTabState extends State<MealsTab> {
   }
 
   Widget _recipes() {
-    final all = _store.recipes;
-    if (all.isEmpty && _store.error == null) {
+    if (_store.dishes.isEmpty && _store.error == null) {
       return const EmptyState(
         art: ['r_canhchua', 'r_suonram', 'r_trungchien'],
         title: 'Chưa có công thức nào',
@@ -191,7 +192,7 @@ class MealsTabState extends State<MealsTab> {
       );
     }
     final text = _query.text.trim(), q = plain(text);
-    final found = [for (final r in all) if (plain(r.name).contains(q)) r];
+    final all = _store.dishesIn(_shelf), found = [for (final r in all) if (plain(r.name).contains(q)) r];
     return CustomScrollView(
       key: const PageStorageKey('cong-thuc'),
       physics: const AlwaysScrollableScrollPhysics(),
@@ -208,19 +209,37 @@ class MealsTabState extends State<MealsTab> {
             ),
           ),
         ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: ChoiceRow<RecipeShelf>(options: {for (final s in RecipeShelf.values) s: s.label}, isSelected: (s) => s == _shelf, onChanged: (s) => setState(() => _shelf = s)),
+          ),
+        ),
         if (found.isNotEmpty)
           SliverPanel(count: found.length, itemBuilder: (_, i) => _recipeRow(found[i]))
         else if (q.isNotEmpty)
-          SliverToBoxAdapter(child: NoRecipeFound(text, onAdd: _newRecipe)),
+          SliverToBoxAdapter(child: NoRecipeFound(text, onAdd: _newRecipe))
+        else
+          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(32, 24, 32, 0), child: Text(_nothingIn(_shelf), textAlign: TextAlign.center, style: AppText.body.copyWith(color: AppColors.muted)))),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );
   }
 
+  static String _nothingIn(RecipeShelf shelf) => switch (shelf) {
+    RecipeShelf.favourite => 'Mở một công thức rồi bấm hình trái tim để giữ món đó ở đây.',
+    RecipeShelf.popular => 'Món được các nhà xếp vào kế hoạch sẽ hiện ở đây.',
+    RecipeShelf.shared => 'Chưa có công thức có sẵn nào.',
+    _ => 'Nhà mình chưa ghi công thức nào. Bấm Thêm công thức để ghi món hay nấu.',
+  };
+
   Widget _recipeRow(Recipe r) => ListRow(
     leading: DishTile(_store, r),
     title: r.name,
-    subtitle: '${r.servings} người · ${r.ingredients.length} nguyên liệu',
+    subtitle: _shelf == RecipeShelf.popular
+        ? '${r.homes} nhà đang nấu'
+        : ['${r.servings} người', '${r.ingredients.length} nguyên liệu', if (r.isShared && _shelf != RecipeShelf.shared) 'có sẵn'].join(' · '),
+    trailing: _store.favourites.contains(r.id) && _shelf != RecipeShelf.favourite ? const Icon(Icons.favorite, size: 18, color: AppColors.danger, semanticLabel: 'Yêu thích') : null,
     showChevron: true,
     onTap: () => _openRecipe(r.id),
   );

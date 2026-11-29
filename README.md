@@ -54,6 +54,7 @@ npm run admin -- ten@gmail.com --bo    # bỏ
 ```
 
 Danh mục có sẵn và nguồn của số ngày bảo quản nằm trong `backend/src/db/migrations/003_catalog.sql`.
+30 công thức có sẵn nằm trong `007_recipe_library.sql`; quản trị viên sửa tiếp ở mục Công thức có sẵn.
 
 ## Kiểm thử
 

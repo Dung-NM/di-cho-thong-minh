@@ -33,16 +33,16 @@ before(async () => {
 });
 after(() => s.stop());
 
-test('danh mục có sẵn đủ 12 đơn vị, 7 loại, 32 món', async () => {
+test('danh mục có sẵn đủ 12 đơn vị, 7 loại, 50 món', async () => {
   const c = await catalog();
-  assert.deepEqual([c.units.length, c.categories.length, c.foods.length], [12, 7, 32]);
+  assert.deepEqual([c.units.length, c.categories.length, c.foods.length], [12, 7, 50]);
   assert.deepEqual(c.units.slice(0, 2).map((u) => [u.name, u.kind, u.factor, u.isBase]), [['g', 'mass', 1, true], ['kg', 'mass', 1000, false]]);
   const onion = byName(c.foods, 'Hành tây');
   assert.deepEqual(onion.own, { needsExpiry: true, days: { cool: 60, freezer: 300, pantry: 30 } });
   assert.deepEqual(onion.conversions, [{ unitId: byName(c.units, 'củ').id, kind: 'mass', factor: 150 }]);
   assert.equal(byName(c.foods, 'Thịt bò thăn').own, null);
   assert.equal(byName(c.categories, 'Gia vị').needsExpiry, false);
-  for (const f of c.foods) assert.ok(f.art, f.name);
+  for (const f of c.foods) assert.ok(f.art ?? c.categories.find((x) => x.id === f.categoryId).art, f.name);
 });
 
 test('chỉ quản trị viên xem đủ và sửa được danh mục chung', async () => {
@@ -111,11 +111,11 @@ test('trùng tên không tạo thêm, kể cả khác chữ hoa có dấu; món 
 
 test('BR-08: đang được dùng thì không xóa được, chỉ ẩn; hiện lại được', async () => {
   let c = await catalog();
-  const beef = byName(c.foods, 'Thịt bò thăn'), kg = byName(c.units, 'kg'), meat = byName(c.categories, 'Thịt');
+  const beef = byName(c.foods, 'Cam sành'), kg = byName(c.units, 'kg'), meat = byName(c.categories, 'Trái cây');
   const { household_id: h } = await one('SELECT household_id FROM household_members WHERE user_id = $1', [lan.id]);
   await query("INSERT INTO fridge_items (household_id, food_id, quantity, unit_id, location, stored_on) VALUES ($1, $2, 200, $3, 'cool', CURRENT_DATE)", [h, beef.id, beef.unitId]);
   c = await catalog();
-  assert.ok(byName(c.foods, beef.name).inUse && byName(c.units, 'kg').inUse && byName(c.categories, 'Thịt').inUse);
+  assert.ok(byName(c.foods, beef.name).inUse && byName(c.units, 'kg').inUse && byName(c.categories, 'Trái cây').inUse);
   for (const p of [`foods/${beef.id}`, `units/${kg.id}`, `categories/${meat.id}`]) expectError(await ad('DELETE', `/admin/${p}`), 409, 'in_use');
   ok(await ad('PUT', `/admin/foods/${beef.id}/hidden`, { hidden: true }));
   assert.equal(byName((await seen(lan)).foods, beef.name).hidden, true, 'tủ đang có nên vẫn đọc được tên, có đánh dấu ẩn');
@@ -129,9 +129,10 @@ test('chưa ai dùng thì xóa hẳn được', async () => {
   let c = ok(await ad('POST', '/admin/units', { name: 'vỉ', kind: 'count' }), 201);
   c = ok(await ad('DELETE', `/admin/units/${byName(c.units, 'vỉ').id}`));
   assert.equal(byName(c.units, 'vỉ'), undefined);
-  const onion = byName(c.foods, 'Hành tây').id;
+  c = ok(await ad('POST', '/admin/foods', { name: 'Củ đậu', categoryId: c.categories[0].id, unitId: byName(c.units, 'củ').id, conversion: { kind: 'mass', factor: 300 } }), 201);
+  const onion = byName(c.foods, 'Củ đậu').id;
   c = ok(await ad('DELETE', `/admin/foods/${onion}`));
-  assert.equal(byName(c.foods, 'Hành tây'), undefined);
+  assert.equal(byName(c.foods, 'Củ đậu'), undefined);
   assert.equal(await one('SELECT 1 FROM food_conversions WHERE food_id = $1', [onion]), null);
   expectError(await ad('DELETE', `/admin/foods/${onion}`), 404, 'not_found');
   expectError(await ad('DELETE', '/admin/foods/abc'), 404, 'not_found');

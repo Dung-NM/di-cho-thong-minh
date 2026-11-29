@@ -84,7 +84,7 @@ export function routes() {
   r.post('/household/reminder', async (req, res) => send(res, { reminder: await reminders.take(req.user, req.household) }));
 
   // Mỗi thay đổi trả về mọi dữ liệu của nhà để app luôn khớp với máy chủ.
-  const whole = async (req, res, more, status) => send(res, { ...(await fridge.everything(req.household)), ...more }, status);
+  const whole = async (req, res, more, status) => send(res, { ...(await fridge.everything(req.user, req.household)), ...more }, status);
   r.get('/household/data', (req, res) => whole(req, res));
   r.post('/household/fridge', async (req, res) => {
     await fridge.store(req.user, req.household, req.body);
@@ -110,6 +110,10 @@ export function routes() {
   r.post('/household/recipes', async (req, res) => {
     const recipeId = await meals.createRecipe(req.user, req.household, req.body);
     await whole(req, res, { recipeId }, 201);
+  });
+  r.put('/household/recipes/:id/favourite', async (req, res) => {
+    await meals.setFavourite(req.user, req.household, req.params.id, req.body);
+    await whole(req, res);
   });
   r.post('/household/meals', async (req, res) => {
     await meals.addMeal(req.household, req.body);
@@ -155,9 +159,11 @@ export function routes() {
   });
 
   r.use('/admin', gate(isAdmin));
-  const all = async (res, status) => send(res, await catalog.forAdmin(), status);
-  r.get('/admin/catalog', (_req, res) => all(res));
-  for (const [path, one] of [['foods', catalog.foods], ['categories', catalog.categories], ['units', catalog.units]]) {
+  const allCatalog = async (res, status) => send(res, await catalog.forAdmin(), status);
+  const allShared = async (res, status) => send(res, { recipes: await meals.shared.all() }, status);
+  r.get('/admin/catalog', (_req, res) => allCatalog(res));
+  r.get('/admin/recipes', (_req, res) => allShared(res));
+  for (const [path, one, all] of [['foods', catalog.foods, allCatalog], ['categories', catalog.categories, allCatalog], ['units', catalog.units, allCatalog], ['recipes', meals.shared, allShared]]) {
     r.post(`/admin/${path}`, async (req, res) => {
       await one.create(req.body, req.user);
       await all(res, 201);
