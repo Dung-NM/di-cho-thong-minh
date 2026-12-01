@@ -267,10 +267,9 @@ async function unbuy({ household, item, mine }) {
     const left = added === null ? 0 : round3(row.quantity - added);
     if (left > 0) await query('UPDATE fridge_items SET quantity = $2, shopping_item_id = NULL, version = version + 1 WHERE id = $1', [row.id, left]);
     else await query('DELETE FROM fridge_items WHERE id = $1', [row.id]);
-  } else {
-    // Món đã lấy ra khỏi tủ: giữ nguyên lịch sử, nhưng không cho hoàn tác lần lấy ra kẻo món chưa mua lại hiện trong tủ.
-    await query("UPDATE stock_history SET taken = NULL WHERE household_id = $1 AND (taken->>'shopping_item_id')::bigint = $2", [household.id, item.id]);
   }
+  // Phần đã lấy ra khỏi tủ: giữ nguyên lịch sử, nhưng không cho hoàn tác lần lấy ra kẻo món chưa mua lại hiện trong tủ.
+  await query("UPDATE stock_history SET taken = NULL WHERE household_id = $1 AND (taken->>'shopping_item_id')::bigint = $2", [household.id, item.id]);
   await query('UPDATE shopping_items SET bought_quantity = NULL, price = NULL, bought_key = NULL, bought_by = NULL, bought_at = NULL, version = version + 1 WHERE id = $1', [item.id]);
   await query('DELETE FROM household_usuals WHERE household_id = $1 AND food_id = $2 AND times <= 1', [household.id, item.food_id]);
   await query('UPDATE household_usuals SET times = times - 1 WHERE household_id = $1 AND food_id = $2', [household.id, item.food_id]);

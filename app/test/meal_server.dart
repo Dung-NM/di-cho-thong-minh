@@ -52,13 +52,13 @@ List<Map<String, dynamic>> weekMeals() => [
 
 /// Máy chủ giả làm đúng luật của máy chủ thật ở phần bữa ăn.
 class MealServer extends FakeServer {
-  MealServer({List<Map<String, dynamic>>? recipes, List<Map<String, dynamic>>? meals, List<Map<String, dynamic>>? items, Map<String, dynamic>? catalog, this.library = const []})
-    : recipes = recipes ?? homeRecipes(), meals = meals ?? weekMeals(), items = items ?? [], catalog = catalog ?? catalogJson(), super() {
+  MealServer({List<Map<String, dynamic>>? recipes, List<Map<String, dynamic>>? meals, List<Map<String, dynamic>>? items, Map<String, dynamic>? catalog, this.library = const [], List<Map<String, dynamic>>? leftovers})
+    : recipes = recipes ?? homeRecipes(), meals = meals ?? weekMeals(), items = items ?? [], catalog = catalog ?? catalogJson(), leftovers = leftovers ?? [], super() {
     on['GET /household/data'] = (_) => _reply();
     fallback = _handle;
   }
 
-  final List<Map<String, dynamic>> recipes, meals, items, library;
+  final List<Map<String, dynamic>> recipes, meals, items, library, leftovers;
   final favourites = <int>[];
   final Map<String, dynamic> catalog;
   final sent = <Map<String, dynamic>>[];
@@ -75,7 +75,7 @@ class MealServer extends FakeServer {
 
   http.Response _reply([Map<String, dynamic> more = const {}]) {
     final alive = {for (final r in [...recipes, ...library]) r['id']};
-    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog, library: library, favourites: favourites), ...more}});
+    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog, library: library, favourites: favourites, leftovers: leftovers), ...more}});
   }
 
   Map<String, dynamic>? _find(List<Map<String, dynamic>> rows, int id) => rows.where((r) => r['id'] == id).firstOrNull;
@@ -85,6 +85,10 @@ class MealServer extends FakeServer {
       final food = {'id': ++_next, 'name': body['name'], 'art': null, 'categoryId': body['categoryId'], 'unitId': body['unitId'], 'location': 'cool', 'isPrivate': true, 'hidden': false, 'inUse': false, 'own': null, 'conversions': <Object>[]};
       (catalog['foods'] as List).add(food);
       return jsonResponse({'data': {'food': food, 'existed': false}}, 201);
+    }
+    if (key.contains('/household/cook') || key.contains('/household/leftovers') || key.contains('/household/fridge')) {
+      sent.add({'call': key, ...body});
+      return _reply({'cookedId': 900, 'undoId': 901});
     }
     if (!key.contains('/household/recipes') && !key.contains('/household/meals') && !key.contains('/household/plan')) return null;
     sent.add({'call': key, ...body});

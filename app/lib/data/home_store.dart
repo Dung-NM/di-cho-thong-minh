@@ -230,10 +230,19 @@ class HomeStore extends ChangeNotifier {
   );
 
   /// Trả về mã để hoàn tác.
-  Future<int> takeOut(FridgeItem item, TakeOutReason reason) async =>
-      (await _change(() => _api.post('/household/fridge/${item.id}/out', {'reason': reason.name, 'version': item.version})))['undoId'] as int;
+  Future<int> takeOut(FridgeItem item, TakeOutReason reason, {double? quantity}) async =>
+      (await _change(() => _api.post('/household/fridge/${item.id}/out', {'reason': reason.name, 'version': item.version, 'quantity': ?quantity})))['undoId'] as int;
 
   Future<void> undo(int undoId) => _change(() => _api.post('/household/fridge/undo/$undoId'));
+
+  // Món đã nấu còn thừa.
+
+  Future<void> updateLeftover(Leftover l, LeftoverDraft draft) => _change(() => _api.put('/household/leftovers/${l.id}', {'version': l.version, ...draft.toJson()}));
+
+  /// Trả về mã để hoàn tác.
+  Future<int> takeLeftover(Leftover l, TakeOutReason reason, int servings) async =>
+      (await _change(() => _api.post('/household/leftovers/${l.id}/out', {'reason': reason.name, 'version': l.version, 'servings': servings})))['undoId'] as int;
+  Future<void> undoLeftover(int undoId) => _change(() => _api.post('/household/leftovers/undo/$undoId'));
 
   /// BR-14: món riêng của nhà. Trùng tên với món đã có thì máy chủ trả về món đó.
   Future<({Food food, bool existed})> addFood(String name, int categoryId, int unitId) async {
@@ -301,6 +310,15 @@ class HomeStore extends ChangeNotifier {
   Future<void> updateMeal(Meal meal, {required DateTime day, required int servings}) =>
       _change(() => _api.put('/household/meals/${meal.id}', {'version': meal.version, 'date': formatDay(day), 'servings': servings}));
   Future<void> removeMeal(int id) => _change(() => _api.delete('/household/meals/$id'));
+
+  /// Nấu xong: trừ [lines] khỏi tủ, cất phần thừa. Trả về mã lần nấu để hoàn tác. Món đã đánh dấu mua mà chưa gửi thì gửi trước, kẻo tủ thiếu đồ.
+  Future<int> cook({required int recipeId, Meal? meal, required int servings, required List<Ingredient> lines, LeftoverDraft? leftover, required RequestKey request}) async {
+    if (_marks.isNotEmpty) await _flush();
+    final body = {'mealId': ?meal?.id, 'recipeId': recipeId, 'servings': servings, 'items': [for (final l in lines) l.toJson()], 'leftover': ?leftover?.toJson()};
+    return (await _change(() => _api.post('/household/cook', {'requestId': request.of(jsonEncode(body)), ...body})))['cookedId'] as int;
+  }
+
+  Future<void> undoCook(int cookedId) => _change(() => _api.post('/household/cook/$cookedId/undo'));
 
   /// Đồ cần mua cho các bữa từ [from] đến [to]. Món đã đánh dấu mua mà chưa gửi thì gửi trước, kẻo tính thiếu đồ trong tủ.
   Future<PlanNeeds> planNeeds(DateTime from, DateTime to) async {

@@ -276,10 +276,15 @@ Map<String, dynamic> itemJson(int id, int foodId, num quantity, int unitId, {Str
   'expiresOn': left == null ? null : formatDay(addDays(kToday, left)), 'estimated': left != null && estimated, 'version': version,
 };
 
+Map<String, dynamic> leftoverJson(int id, String name, int servings, {String location = 'cool', int left = 2, int version = 1}) => {
+  'id': id, 'name': name, 'servings': servings, 'location': location, 'storedOn': '2026-12-26', 'expiresOn': formatDay(addDays(kToday, left)), 'estimated': true, 'version': version, //
+};
+
 /// Cùng dạng với GET /household/data. Mặc định là nhà mới: tủ trống, chưa có danh sách.
-Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], Map<String, dynamic>? catalog}) => {
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], List<Map<String, dynamic>> leftovers = const [], Map<String, dynamic>? catalog}) => {
   'catalog': catalog ?? catalogJson(),
   'items': items,
+  'leftovers': leftovers,
   'usual': usual,
   'common': [7, 1, 10, 8, 2],
   'lists': lists,

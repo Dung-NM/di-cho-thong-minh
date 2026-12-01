@@ -8,8 +8,8 @@ export async function take(user, household) {
   const on = today();
   return tx(async () => {
     const items = await query(
-      `SELECT f.name, i.expires_on AS "expiresOn" FROM fridge_items i JOIN foods f ON f.id = i.food_id
-        WHERE i.household_id = $1 AND i.expires_on IS NOT NULL ORDER BY i.id`,
+      `SELECT f.name, i.expires_on AS "expiresOn", i.id, 0 AS cooked FROM fridge_items i JOIN foods f ON f.id = i.food_id WHERE i.household_id = $1 AND i.expires_on IS NOT NULL
+        UNION ALL SELECT l.name, l.expires_on, l.id, 1 FROM leftovers l WHERE l.household_id = $1 ORDER BY cooked, id`, // món thừa cũng được nhắc (BR-12)
       [household.id],
     );
     const reminder = reminderOf(items, household.warn_days, on);

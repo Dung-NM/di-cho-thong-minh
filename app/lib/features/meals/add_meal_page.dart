@@ -14,7 +14,7 @@ import '../../ui/panels.dart';
 import '../../ui/states.dart';
 import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
-import 'outcome.dart';
+import '../outcome.dart';
 import 'recipe_edit_page.dart';
 
 /// Không tìm thấy công thức nào khớp: cho thêm ngay với tên vừa gõ.

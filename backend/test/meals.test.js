@@ -171,7 +171,7 @@ test('FR-11: dời một bữa sang ngày mai, đồ trong tủ và danh sách m
   const m = await meal(await recipe());
   const tomorrow = addDays(today(), 1);
   const d = ok(await call('PUT', `${M}/${m.id}`, { version: 1, date: tomorrow, servings: 5 }));
-  assert.deepEqual(d.meals, [{ id: m.id, date: tomorrow, meal: 'dinner', recipeId: m.recipeId, servings: 5, version: 2 }]);
+  assert.deepEqual(d.meals, [{ id: m.id, date: tomorrow, meal: 'dinner', recipeId: m.recipeId, servings: 5, version: 2, cooked: false }]);
   assert.deepEqual([d.items, d.lists, d.usual], [before.items, before.lists, before.usual]);
   ok(await call('PUT', `${M}/${m.id}`, { version: 1, date: tomorrow, servings: 5 })); // gửi lại
   const gone = ok(await call('DELETE', `${M}/${m.id}`));

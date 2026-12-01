@@ -31,6 +31,7 @@ test('dữ liệu mẫu: hai người chung nhà, có đồ sắp hết hạn, d
   assert.deepEqual(minh.home.items, lan.home.items);
   assert.ok(lan.home.items.some((i) => i.expiresOn === today()));
   assert.deepEqual(lan.home.lists.map((l) => l.status).sort(), ['done', 'draft', 'shopping']);
+  assert.deepEqual(lan.home.leftovers.map((l) => [l.name, l.servings]), [['Canh bí đỏ nấu tôm', 2]]);
   assert.ok(lan.home.meals.some((m) => m.date === today()));
   assert.ok(lan.home.recipes.every((r) => r.steps && r.kind && r.ingredients.length));
   assert.deepEqual([lan.home.favourites.length, minh.home.favourites.length], [2, 0]);

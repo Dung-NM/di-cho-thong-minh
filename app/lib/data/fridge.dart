@@ -70,6 +70,37 @@ class FridgeItem {
   final int version;
 }
 
+/// Món đã nấu để được mấy ngày, giống LEFTOVER_DAYS ở backend/src/rules/cooking.js.
+const kLeftoverLife = ShelfLife(days: {Place.cool: 3, Place.freezer: 60});
+
+/// Món đã nấu còn thừa, tính theo phần ăn (FR-25). Không phải nguyên liệu (BR-12).
+class Leftover {
+  Leftover.fromJson(Json j)
+    : id = j['id'] as int,
+      name = j['name'] as String,
+      servings = j['servings'] as int,
+      place = Place.values.byName(j['location'] as String),
+      storedOn = parseDay(j['storedOn'] as String),
+      expiresOn = parseDay(j['expiresOn'] as String),
+      estimated = j['estimated'] as bool,
+      version = j['version'] as int;
+
+  final int id;
+  final String name;
+  final int servings;
+  final Place place;
+  final DateTime storedOn, expiresOn;
+  final bool estimated;
+  final int version;
+}
+
+/// Phần thừa muốn cất: mấy phần, ở đâu, dùng tới ngày nào.
+typedef LeftoverDraft = ({int servings, Place place, DateTime expiresOn, bool estimated});
+
+extension LeftoverDraftJson on LeftoverDraft {
+  Json toJson() => {'servings': servings, 'location': place.name, 'expiresOn': formatDay(expiresOn), 'estimated': estimated};
+}
+
 /// Một lượng món để cất: bao nhiêu, đơn vị nào, để đâu.
 typedef Portion = ({double quantity, int unitId, Place place});
 
@@ -110,6 +141,7 @@ class Fridge {
   Fridge.fromJson(Json j)
     : catalog = Catalog.fromJson(j['catalog'] as Json),
       items = [for (final x in (j['items'] as List).cast<Json>()) FridgeItem.fromJson(x)],
+      leftovers = [for (final x in (j['leftovers'] as List? ?? const []).cast<Json>()) Leftover.fromJson(x)],
       last = {
         for (final x in (j['usual'] as List).cast<Json>())
           x['foodId'] as int: (quantity: (x['quantity'] as num).toDouble(), unitId: x['unitId'] as int, place: Place.values.byName(x['location'] as String)),
@@ -118,6 +150,9 @@ class Fridge {
 
   final Catalog catalog;
   final List<FridgeItem> items;
+
+  /// Món đã nấu còn thừa, hết hạn trước đứng trước.
+  final List<Leftover> leftovers;
 
   /// Lần cất gần nhất của từng món, món hay cất đứng trước.
   final Map<int, Portion> last;
@@ -203,6 +238,14 @@ class FridgeFilter {
     }
     return {for (final k in Freshness.values) k: ?groups[k]};
   }
+}
+
+/// Món đã nấu khớp điều kiện; đang chọn loại thực phẩm thì không có, vì món đã nấu không thuộc loại nào.
+extension LeftoverFilter on FridgeFilter {
+  List<Leftover> cooked(Fridge fridge, DateTime today, int warnDays) => [
+    for (final l in fridge.leftovers)
+      if (categories.isEmpty && plain(l.name).contains(plain(text)) && (place == null || l.place == place) && (freshness == null || Freshness.of(l.expiresOn, today, warnDays) == freshness)) l,
+  ];
 }
 
 enum TakeOutReason { used, discarded }

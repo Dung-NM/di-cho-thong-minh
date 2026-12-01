@@ -74,17 +74,20 @@ class SecondaryButton extends StatelessWidget {
 
 /// Hai nút cạnh nhau, việc chính bên phải. Chữ to hoặc máy hẹp thì xếp chồng, việc chính ở trên.
 class ButtonPair extends StatelessWidget {
-  const ButtonPair({super.key, required this.secondary, required this.primary});
+  const ButtonPair({super.key, required this.secondary, required this.primary, this.primaryFlex = 1});
 
   final Widget secondary;
   final Widget primary;
+
+  /// Lớn hơn 1 là nút chính rộng hơn, khi chữ trên nút dài.
+  final double primaryFlex;
 
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 340) {
       return Column(mainAxisSize: MainAxisSize.min, children: [primary, const SizedBox(height: 8), secondary]);
     }
-    return Row(children: [Expanded(child: secondary), const SizedBox(width: 10), Expanded(child: primary)]);
+    return Row(children: [Expanded(flex: 10, child: secondary), const SizedBox(width: 10), Expanded(flex: (10 * primaryFlex).round(), child: primary)]);
   }
 }
 

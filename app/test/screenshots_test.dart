@@ -268,6 +268,30 @@ void main() {
     await shot(tester, 'sua_nguyen_lieu');
   });
 
+  testWidgets('ảnh nấu xong, món đã nấu, kiểm tra tủ', (tester) async {
+    usePhone(tester);
+    await openApp(tester, server: MealServer(items: fullFridge(), leftovers: [leftoverJson(1, 'Canh chua cá lóc', 2), leftoverJson(2, 'Sườn rim', 3, location: 'freezer', left: 40)]));
+    await openTab(tester, 'Tủ lạnh');
+    await shot(tester, 'tu_mon_da_nau');
+    await tester.tap(find.text('Canh chua cá lóc'));
+    await shot(tester, 'mon_da_nau');
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kiểm tra tủ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đã hết').first);
+    await shot(tester, 'kiem_tra_tu');
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Bữa ăn');
+    await tester.tap(find.text('Thịt bò xào hành tây'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đã nấu món này'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Thêm một phần'));
+    await shot(tester, 'nau_xong');
+  });
+
   testWidgets('ảnh danh sách từ kế hoạch: chọn ngày, xem trước', (tester) async {
     usePhone(tester);
     await openApp(tester, server: MealServer()..needs = weekNeeds());

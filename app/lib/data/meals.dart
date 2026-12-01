@@ -121,7 +121,8 @@ class Meal {
       time = MealTime.values.byName(j['meal'] as String),
       recipeId = j['recipeId'] as int,
       servings = j['servings'] as int,
-      version = j['version'] as int;
+      version = j['version'] as int,
+      cooked = j['cooked'] as bool? ?? false;
 
   final int id;
   final DateTime day;
@@ -129,6 +130,9 @@ class Meal {
   final int recipeId;
   final int servings;
   final int version;
+
+  /// Đã nấu xong và đã trừ tủ, không tính vào đồ cần mua nữa.
+  final bool cooked;
 }
 
 /// Trang lịch: mỗi trang 7 ngày, trang 0 bắt đầu từ hôm nay để không mở ra toàn ngày đã qua.

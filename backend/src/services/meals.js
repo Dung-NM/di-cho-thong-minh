@@ -44,7 +44,7 @@ export const favourites = async (user) => (await query('SELECT recipe_id AS id F
 
 export const allMeals = (household) =>
   query(
-    `SELECT m.id, m.plan_date AS date, m.meal, m.recipe_id AS "recipeId", m.servings, m.version
+    `SELECT m.id, m.plan_date AS date, m.meal, m.recipe_id AS "recipeId", m.servings, m.version, m.cooked_id IS NOT NULL AS cooked
        FROM meal_plans m JOIN recipes r ON r.id = m.recipe_id AND r.deleted_at IS NULL
       WHERE m.household_id = $1 AND m.plan_date >= $2 ORDER BY m.plan_date, m.id`,
     [household.id, addDays(today(), -DAYS_BACK)],
@@ -262,6 +262,7 @@ export async function updateMeal(household, { id }, body) {
       [readId(id), household.id],
     );
     if (!old) fail(404, 'meal_gone', 'Món này không còn trong kế hoạch, có người vừa bỏ ra rồi');
+    if (old.cooked_id) fail(409, 'meal_cooked', 'Bữa này đã nấu rồi nên không dời được nữa');
     if (old.version !== body.version) {
       if (old.plan_date === date && old.servings === servings) return; // gửi lại lần đã lưu
       fail(409, 'changed', 'Bữa này vừa được đổi ở máy khác. Đây là kế hoạch mới, bạn xem lại nhé.');

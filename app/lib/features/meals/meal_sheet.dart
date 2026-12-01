@@ -10,10 +10,12 @@ import '../../ui/closing.dart';
 import '../../ui/form.dart';
 import '../../ui/inputs.dart';
 import '../../ui/tokens.dart';
-import 'outcome.dart';
+import '../outcome.dart';
 
-/// [outcome] null là người dùng muốn xem công thức, cho [servings] người.
-typedef MealSheetResult = ({Outcome? outcome, int servings});
+/// Đóng bảng rồi làm gì: báo [MealSheetResult.outcome], xem công thức, hay ghi là đã nấu.
+enum MealNext { done, recipe, cook }
+
+typedef MealSheetResult = ({MealNext next, Outcome? outcome, int servings});
 
 /// Dời một bữa sang ngày khác, đổi số người, hoặc bỏ khỏi kế hoạch (FR-11).
 class MealSheet extends StatefulWidget {
@@ -35,9 +37,8 @@ class _MealSheetState extends State<MealSheet> with FormSubmit {
 
   HomeStore get _store => widget.store;
 
-  void _close(Outcome? outcome) {
-    close((outcome: outcome, servings: _servings));
-  }
+  void _close(Outcome outcome) => close((next: MealNext.done, outcome: outcome, servings: _servings));
+  void _open(MealNext next) => close((next: next, outcome: null, servings: _servings));
 
   void _change(VoidCallback change) => setState(() {
     change();
@@ -85,12 +86,24 @@ class _MealSheetState extends State<MealSheet> with FormSubmit {
 
   @override
   Widget build(BuildContext context) {
+    final where = Transform.translate(offset: const Offset(0, -12), child: Text('${_meal.time.label} ${dayText(_meal.day)}', style: AppText.small));
+    if (_meal.cooked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          where,
+          Text('Đã nấu cho ${_meal.servings} người. Bữa này không còn tính vào đồ cần mua.', style: AppText.body),
+          const SizedBox(height: 16),
+          SecondaryButton('Xem công thức', icon: LucideIcons.bookOpen, onPressed: () => _open(MealNext.recipe)),
+        ],
+      );
+    }
     // Ngày đang xếp nằm trong hai tuần này; người khác vừa dời đi xa thì chuyển theo.
     final start = planDays(widget.today, pageOf(_meal.day, widget.today)).first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Transform.translate(offset: const Offset(0, -12), child: Text('${_meal.time.label} ${dayText(_meal.day)}', style: AppText.small)),
+        where,
         ...formErrorBox,
         Text('Ngày nấu', style: AppText.label),
         const SizedBox(height: 8),
@@ -100,7 +113,9 @@ class _MealSheetState extends State<MealSheet> with FormSubmit {
         const SizedBox(height: 16),
         PrimaryButton('Lưu', busy: busy, onPressed: _save),
         const SizedBox(height: 8),
-        SecondaryButton('Xem công thức', icon: LucideIcons.bookOpen, onPressed: busy ? null : () => _close(null)),
+        SecondaryButton('Đã nấu món này', icon: LucideIcons.cookingPot, onPressed: busy ? null : () => _open(MealNext.cook)),
+        const SizedBox(height: 8),
+        SecondaryButton('Xem công thức', icon: LucideIcons.bookOpen, onPressed: busy ? null : () => _open(MealNext.recipe)),
         const SizedBox(height: 8),
         SecondaryButton('Bỏ khỏi kế hoạch', icon: LucideIcons.trash2, color: AppColors.danger, onPressed: busy ? null : _remove),
       ],

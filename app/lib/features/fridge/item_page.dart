@@ -5,19 +5,18 @@ import '../../data/api_client.dart';
 import '../../data/catalog.dart';
 import '../../data/fridge.dart';
 import '../../data/home_store.dart';
+import '../../data/text.dart';
 import '../../ui/buttons.dart';
 import '../../ui/form.dart';
 import '../../ui/inputs.dart';
 import '../../ui/overlays.dart';
 import '../../ui/panels.dart';
-import '../../ui/tokens.dart';
 import '../food/amount_editor.dart';
 import '../food/storage_editor.dart';
+import '../outcome.dart';
+import 'take_out_sheet.dart';
 
-/// Kết quả khi đóng màn sửa: câu báo, và mã hoàn tác nếu món vừa được lấy ra.
-typedef ItemDone = ({String message, String name, int? undoId});
-
-/// Sửa một món trong tủ hoặc lấy nó ra (FR-07).
+/// Sửa một món trong tủ hoặc lấy nó ra (FR-07). Trả về [Outcome].
 class ItemPage extends StatefulWidget {
   const ItemPage({super.key, required this.store, required this.item, required this.today});
 
@@ -75,7 +74,8 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
 
   // ---------- Lưu ----------
 
-  void _close(String message, {int? undoId}) => Navigator.of(context).pop<ItemDone>((message: message, name: _food.name, undoId: undoId));
+  void _close(String message, {int? undoId}) =>
+      Navigator.of(context).pop(Outcome(message, undo: undoId == null ? null : () => widget.store.undo(undoId), undone: 'Đã đưa ${_food.name} trở lại tủ'));
 
   /// Bị từ chối vì người khác vừa sửa hay vừa lấy ra: hiện đúng thứ đang có trong tủ.
   Future<void> _send(Map<String, String?> check, Future<void> Function() run) {
@@ -100,11 +100,12 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
   });
 
   Future<void> _takeOut() async {
-    final reason = await showAppSheet<TakeOutReason>(context, title: 'Lấy ${_food.name} ra khỏi tủ', child: const _Reasons());
-    if (reason == null || !mounted) return;
+    final out = await showAppSheet<TakeOut>(context, title: 'Lấy ${_food.name} ra khỏi tủ', child: TakeOutSheet(catalog: _catalog, item: _item));
+    if (out == null || !mounted) return;
     await _send({}, () async {
-      final undoId = await widget.store.takeOut(_item, reason);
-      if (mounted) _close('${_food.name}: ${reason == TakeOutReason.used ? 'đã dùng' : 'bỏ đi'}', undoId: undoId);
+      final undoId = await widget.store.takeOut(_item, out.reason, quantity: out.quantity);
+      final some = out.quantity == null ? '' : ' ${formatNumber(out.quantity!)} ${_catalog.unitOf(_item.unitId).name}';
+      if (mounted) _close('${_food.name}: ${out.reason == TakeOutReason.used ? 'đã dùng' : 'bỏ đi'}$some', undoId: undoId);
     });
   }
 
@@ -134,41 +135,4 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
         SecondaryButton('Lấy ra khỏi tủ', icon: LucideIcons.package, onPressed: busy ? null : _takeOut),
       ],
     );
-}
-
-class _Reasons extends StatelessWidget {
-  const _Reasons();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('Món này đã được dùng hay phải bỏ đi?', style: AppText.body),
-      const SizedBox(height: 16),
-      IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, (reason, icon, label)) in const [(TakeOutReason.used, LucideIcons.utensils, 'Đã dùng'), (TakeOutReason.discarded, LucideIcons.trash2, 'Bỏ đi')].indexed) ...[
-              if (i > 0) const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(reason),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColors.surface,
-                    foregroundColor: AppColors.ink,
-                    side: const BorderSide(color: AppColors.controlBorder),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
-                    textStyle: AppText.button,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
-                  ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 26), const SizedBox(height: 8), Text(label, textAlign: TextAlign.center)]),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ],
-  );
 }

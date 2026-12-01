@@ -2,9 +2,11 @@
 import { one, query, tx } from '../db/index.js';
 import { fail } from '../lib/errors.js';
 import { readBool, readChoice, readDate, readId, readKey, readQuantity } from '../lib/input.js';
-import { estimateExpiry, today } from '../rules/expiry.js';
+import { estimateExpiry, today, usableOn } from '../rules/expiry.js';
+import { convert } from '../rules/units.js';
 import { forHousehold } from './catalog.js';
 import { allMeals, allRecipes, favourites, library } from './meals.js';
+import { allLeftovers } from './leftovers.js';
 import { once } from './once.js';
 import { allLists } from './shopping.js';
 
@@ -22,6 +24,7 @@ export async function everything(user, household) {
   return {
     catalog: await forHousehold(household),
     items: await query(ITEMS, [household.id]),
+    leftovers: await allLeftovers(household),
     lists: await allLists(household),
     recipes: await allRecipes(household),
     library: await library(household),
@@ -135,20 +138,41 @@ export async function update(household, id, body) {
   });
 }
 
-/** Lấy cả món ra khỏi tủ. Trả về mã để hoàn tác. */
+/** Bớt `quantity` khỏi một dòng trong tủ (hết thì xóa dòng) và ghi lịch sử kèm nguyên dòng cũ để hoàn tác. Trả về mã lịch sử. */
+export async function takeRow(user, row, quantity, reason, cookedId = null) {
+  const { id } = await one(
+    `INSERT INTO stock_history (household_id, food_id, quantity, unit_id, reason, user_id, taken, cooked_id, expired)
+     SELECT i.household_id, i.food_id, $2, i.unit_id, $3, $4, to_jsonb(i), $5, $6 FROM fridge_items i WHERE i.id = $1 RETURNING id`,
+    [row.id, quantity, reason, user.id, cookedId, !usableOn(row.expires_on, today())],
+  );
+  if (quantity >= row.quantity) await query('DELETE FROM fridge_items WHERE id = $1', [row.id]);
+  else await query('UPDATE fridge_items SET quantity = quantity - $2, version = version + 1 WHERE id = $1', [row.id, quantity]);
+  return id;
+}
+
+/** Đưa phần đã lấy ra về tủ: dòng cũ còn thì cộng lại, không còn thì dựng lại đúng dòng đó với phần vừa trả về. */
+export async function putBack({ taken, quantity, unit_id: unitId, food_id: foodId }) {
+  const row = await one('SELECT * FROM fridge_items WHERE id = $1 FOR UPDATE', [taken.id]);
+  if (!row) {
+    await query('INSERT INTO fridge_items OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_record(NULL::fridge_items, $1::jsonb)', [JSON.stringify({ ...taken, quantity })]);
+    return;
+  }
+  const unit = (id) => one('SELECT id, kind, factor FROM units WHERE id = $1', [id]);
+  const more = convert(quantity, await unit(unitId), await unit(row.unit_id), await query('SELECT unit_id AS "unitId", kind, factor FROM food_conversions WHERE food_id = $1', [foodId]));
+  if (!more) fail(409, 'undo_gone', 'Có người vừa đổi đơn vị của món này nên không hoàn tác được');
+  await query('UPDATE fridge_items SET quantity = quantity + $2, version = version + 1 WHERE id = $1', [row.id, more]);
+}
+
+/** Lấy cả món, hoặc chỉ `quantity` theo đơn vị đang ghi trong tủ. Trả về mã để hoàn tác. */
 export async function takeOut(user, household, id, body) {
   const reason = readChoice(body, 'reason', ['used', 'discarded'], 'Chọn đã dùng hoặc bỏ đi');
+  const quantity = body.quantity == null ? null : readQuantity(body);
   return tx(async () => {
     const old = await locked(household, id);
     if (!old) itemGone();
     if (old.version !== body.version) changed();
-    const { id: undoId } = await one(
-      `INSERT INTO stock_history (household_id, food_id, quantity, unit_id, reason, user_id, taken)
-       SELECT i.household_id, i.food_id, i.quantity, i.unit_id, $2, $3, to_jsonb(i) FROM fridge_items i WHERE i.id = $1 RETURNING id`,
-      [old.id, reason, user.id],
-    );
-    await query('DELETE FROM fridge_items WHERE id = $1', [old.id]);
-    return { undoId };
+    if (quantity > old.quantity) fail(400, 'invalid', 'Trong tủ không còn nhiều vậy', 'quantity');
+    return { undoId: await takeRow(user, old, quantity ?? old.quantity, reason) };
   });
 }
 
@@ -156,10 +180,10 @@ export async function takeOut(user, household, id, body) {
 export async function undoTakeOut(household, historyId) {
   await tx(async () => {
     const h = await one(
-      `DELETE FROM stock_history WHERE id = $1 AND household_id = $2 AND taken IS NOT NULL AND happened_at > now() - INTERVAL '${UNDO_WINDOW}' RETURNING taken`,
+      `DELETE FROM stock_history WHERE id = $1 AND household_id = $2 AND taken IS NOT NULL AND cooked_id IS NULL AND happened_at > now() - INTERVAL '${UNDO_WINDOW}' RETURNING *`,
       [readId(historyId), household.id],
     );
     if (!h) fail(404, 'undo_gone', 'Không hoàn tác được nữa');
-    await query('INSERT INTO fridge_items OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_record(NULL::fridge_items, $1::jsonb)', [JSON.stringify(h.taken)]);
+    await putBack(h);
   });
 }

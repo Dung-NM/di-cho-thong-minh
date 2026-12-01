@@ -16,9 +16,10 @@ import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
 import '../store_status.dart';
 import 'add_meal_page.dart';
+import 'cook_page.dart';
 import 'dish_tile.dart';
 import 'meal_sheet.dart';
-import 'outcome.dart';
+import '../outcome.dart';
 import 'recipe_edit_page.dart';
 import 'recipe_page.dart';
 
@@ -77,30 +78,28 @@ class MealsTabState extends State<MealsTab> {
         _page = pageOf(day, widget.today).clamp(kFirstPage, kLastPage);
       });
     }
-    showToast(context, done.message, onUndo: done.undo == null ? null : () => _undo(done));
-  }
-
-  Future<void> _undo(Outcome done) async {
-    try {
-      await done.undo!();
-      if (mounted) showToast(context, done.undone!);
-    } on ApiException catch (e) {
-      if (mounted) showToast(context, e.message, onUndo: e.offline ? () => _undo(done) : null, undoLabel: 'Thử lại');
-    }
+    reportOutcome(context, done);
   }
 
   Future<void> _add(DateTime day) async => _report(await _push<Outcome>(AddMealPage(store: _store, today: widget.today, day: day, servings: _store.usualServings)));
 
   Future<void> _openMeal(Meal meal) async {
-    final name = _store.recipeOf(meal.recipeId)!.name;
-    final done = await showAppSheet<MealSheetResult>(context, title: name, child: MealSheet(store: _store, meal: meal, today: widget.today));
-    if (done == null) return;
-    done.outcome == null ? await _openRecipe(meal.recipeId, servings: done.servings) : _report(done.outcome);
+    final recipe = _store.recipeOf(meal.recipeId)!;
+    final done = await showAppSheet<MealSheetResult>(context, title: recipe.name, child: MealSheet(store: _store, meal: meal, today: widget.today));
+    if (done == null || !mounted) return;
+    switch (done.next) {
+      case MealNext.done:
+        _report(done.outcome);
+      case MealNext.recipe:
+        await _openRecipe(meal.recipeId, servings: done.servings, meal: _store.mealOf(meal.id));
+      case MealNext.cook:
+        _report(await _push<Outcome>(CookPage(store: _store, recipe: recipe, today: widget.today, servings: done.servings, meal: _store.mealOf(meal.id))));
+    }
   }
 
-  Future<void> _openRecipe(int id, {int? servings, bool justSaved = false}) async {
+  Future<void> _openRecipe(int id, {int? servings, Meal? meal, bool justSaved = false}) async {
     if (!mounted) return;
-    _report(await _push<Outcome>(RecipePage(store: _store, recipeId: id, today: widget.today, servings: servings, justSaved: justSaved)));
+    _report(await _push<Outcome>(RecipePage(store: _store, recipeId: id, today: widget.today, servings: servings, meal: meal, justSaved: justSaved)));
   }
 
   Future<void> _newRecipe([String name = '']) async {
@@ -310,7 +309,7 @@ class _DayRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
-                      children: [Text(recipe.name, style: AppText.rowTitle), Text('${m.time.label} · ${m.servings} người', style: AppText.small)],
+                      children: [Text(recipe.name, style: AppText.rowTitle), Text('${m.time.label} · ${m.servings} người${m.cooked ? ' · đã nấu' : ''}', style: AppText.small)],
                     ),
                   ),
                 ],

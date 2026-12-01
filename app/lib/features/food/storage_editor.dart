@@ -54,12 +54,16 @@ class StorageEditor {
 
 /// Các ô chọn nơi cất và hạn dùng.
 class StorageFields extends StatelessWidget {
-  const StorageFields(this.editor, {super.key, required this.onChanged});
+  const StorageFields(this.editor, {super.key, required this.onChanged, this.places = Place.values, this.mustExpire = false});
 
   final StorageEditor editor;
 
   /// Gọi sau mỗi thay đổi, để vẽ lại.
   final VoidCallback onChanged;
+  final List<Place> places;
+
+  /// Luôn phải có hạn, ví dụ món đã nấu.
+  final bool mustExpire;
 
   void _set(DateTime? day, {bool estimated = false}) {
     editor.setExpiry(day, estimated: estimated);
@@ -89,7 +93,7 @@ class StorageFields extends StatelessWidget {
     children: [
       ChoiceGroup<Place>(
         label: 'Nơi cất',
-        options: {for (final p in Place.values) p: p.label},
+        options: {for (final p in places) p: p.label},
         selected: editor.place,
         onChanged: (p) {
           editor.setPlace(p);
@@ -98,7 +102,7 @@ class StorageFields extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       SettingLine(label: 'Hạn dùng', child: _expiry(context)),
-      SettingLine(
+      if (mustExpire) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(editor.hint, style: AppText.small)) else SettingLine(
         label: editor.hint,
         labelStyle: AppText.small,
         child: editor.expiresOn == null ? const SizedBox() : Transform.translate(offset: const Offset(8, 0), child: LinkButton('Không ghi hạn', onPressed: () => _set(null))),

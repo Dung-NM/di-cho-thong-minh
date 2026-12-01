@@ -6,8 +6,10 @@ import '../../data/catalog.dart';
 import '../../data/dates.dart';
 import '../../data/fridge.dart';
 import '../../data/home_store.dart';
+import '../../data/meals.dart';
 import '../../data/text.dart';
 import '../../ui/buttons.dart';
+import '../../ui/food_art.dart';
 import '../../ui/inputs.dart';
 import '../../ui/overlays.dart';
 import '../../ui/panels.dart';
@@ -16,9 +18,12 @@ import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
 import '../food/food_tile.dart';
 import '../food/pick_page.dart';
+import '../outcome.dart';
 import '../store_status.dart';
 import 'filter_sheet.dart';
 import 'item_page.dart';
+import 'leftover_page.dart';
+import 'quick_check_page.dart';
 
 class FridgeTab extends StatefulWidget {
   const FridgeTab({super.key, required this.store, required this.today, required this.warnDays, required this.onRefresh});
@@ -92,20 +97,11 @@ class FridgeTabState extends State<FridgeTab> {
     done: (n) => 'Đã cất $n món vào tủ',
   );
 
-  Future<void> _openItem(FridgeItem item) async {
+  /// Mở một màn của tủ rồi báo việc vừa làm.
+  Future<void> _open(Widget page) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final done = await Navigator.of(context).push<ItemDone>(MaterialPageRoute(builder: (_) => ItemPage(store: _store, item: item, today: widget.today)));
-    if (done == null || !mounted) return;
-    showToast(context, done.message, onUndo: done.undoId == null ? null : () => _undo(done.undoId!, done.name));
-  }
-
-  Future<void> _undo(int undoId, String name) async {
-    try {
-      await _store.undo(undoId);
-      if (mounted) showToast(context, 'Đã đưa $name trở lại tủ');
-    } on ApiException catch (e) {
-      if (mounted) showToast(context, e.message, onUndo: e.offline ? () => _undo(undoId, name) : null, undoLabel: 'Thử lại');
-    }
+    final done = await Navigator.of(context).push<Outcome>(MaterialPageRoute(builder: (_) => page));
+    if (done != null && mounted) reportOutcome(context, done);
   }
 
   void _openFilter(Fridge fridge) {
@@ -113,7 +109,7 @@ class FridgeTabState extends State<FridgeTab> {
     showAppSheet<void>(
       context,
       title: 'Lọc đồ trong tủ',
-      child: FilterSheet(filter: _filter, catalog: fridge.catalog, count: (f) => f.apply(fridge, widget.today, widget.warnDays).values.fold(0, (n, g) => n + g.length), onClear: _clearFilter),
+      child: FilterSheet(filter: _filter, catalog: fridge.catalog, count: (f) => f.apply(fridge, widget.today, widget.warnDays).values.fold(f.cooked(fridge, widget.today, widget.warnDays).length, (n, g) => n + g.length), onClear: _clearFilter),
     );
   }
 
@@ -133,7 +129,7 @@ class FridgeTabState extends State<FridgeTab> {
             ? RefreshIndicator(
                 color: AppColors.green,
                 onRefresh: _refresh,
-                child: fridge.items.isEmpty && _store.waiting == 0 ? _empty() : _list(fridge),
+                child: fridge.items.isEmpty && fridge.leftovers.isEmpty && _store.waiting == 0 ? _empty() : _list(fridge),
               )
             : NothingYet(_store, what: 'tủ lạnh'),
         action: fridge != null ? PrimaryButton('Cất đồ vào tủ', icon: LucideIcons.plus, onPressed: _openStore) : NothingYet.retryButton(_store),
@@ -149,7 +145,8 @@ class FridgeTabState extends State<FridgeTab> {
 
   Widget _list(Fridge fridge) {
     final filter = _filter.value;
-    final groups = filter.apply(fridge, widget.today, widget.warnDays);
+    final groups = filter.apply(fridge, widget.today, widget.warnDays), cooked = filter.cooked(fridge, widget.today, widget.warnDays);
+    final nothing = groups.isEmpty && cooked.isEmpty;
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -160,7 +157,7 @@ class FridgeTabState extends State<FridgeTab> {
             child: Column(
               children: [
                 ...storeNotes(_store, offline: 'Chưa kết nối được máy chủ. Đây là đồ tải từ lần trước.${_store.waiting == 0 ? '' : ' ${_store.waiting} món vừa đánh dấu ở danh sách mua sẽ vào tủ khi có mạng.'}'),
-                if (_fromReminder && groups.isNotEmpty) ...[
+                if (_fromReminder && !nothing) ...[
                   NoteBox(
                     icon: LucideIcons.bell,
                     text: 'Đây là các món sắp hết hạn. Chạm vào món để đổi hạn hoặc lấy ra.',
@@ -181,6 +178,10 @@ class FridgeTabState extends State<FridgeTab> {
                       background: filter.sheetActive ? AppColors.sunSoft : null,
                       onPressed: () => _openFilter(fridge),
                     ),
+                    if (fridge.items.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      AppIconButton(icon: LucideIcons.listChecks, label: 'Kiểm tra tủ', bordered: true, onPressed: () => _open(QuickCheckPage(store: _store, today: widget.today))),
+                    ],
                   ],
                 ),
               ],
@@ -194,23 +195,26 @@ class FridgeTabState extends State<FridgeTab> {
             onChanged: (p) => _filter.value = _filter.value.withPlace(p),
           ),
         ),
+        if (cooked.isNotEmpty) ...[
+          _heading('Món đã nấu (${cooked.length})', AppColors.ink),
+          SliverPanel(count: cooked.length, itemBuilder: (_, i) => _cookedRow(cooked[i])),
+        ],
         for (final MapEntry(key: group, value: items) in groups.entries) ...[
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-              child: Semantics(
-                header: true,
-                child: Text('${group.label} (${items.length})', style: AppText.section.copyWith(color: _colorOf(group))),
-              ),
-            ),
-          ),
+          _heading('${group.label} (${items.length})', _colorOf(group)),
           SliverPanel(count: items.length, itemBuilder: (_, i) => _row(fridge, group, items[i])),
         ],
-        if (groups.isEmpty && fridge.items.isNotEmpty) SliverToBoxAdapter(child: _nothing()),
+        if (nothing && (fridge.items.isNotEmpty || fridge.leftovers.isNotEmpty)) SliverToBoxAdapter(child: _nothing()),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );
   }
+
+  Widget _heading(String text, Color color) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+      child: Semantics(header: true, child: Text(text, style: AppText.section.copyWith(color: color))),
+    ),
+  );
 
   Widget _nothing() => Padding(
     padding: const EdgeInsets.fromLTRB(32, 48, 32, 0),
@@ -229,27 +233,39 @@ class FridgeTabState extends State<FridgeTab> {
 
   Widget _row(Fridge fridge, Freshness group, FridgeItem i) {
     final food = fridge.catalog.foodOf(i.foodId);
-    final urgent = group == Freshness.expired || group == Freshness.expiring;
     return ListRow(
       leading: CatalogTile(fridge.catalog, food),
       title: food.name,
-      detail: Wrap(
-        spacing: 8,
-        children: [
-          Text(i.place.label, style: AppText.small),
-          if (i.expiresOn case final day?) ...[
-            Text(expiryText(day, widget.today), style: urgent ? AppText.small.copyWith(color: _colorOf(group), fontWeight: FontWeight.w600) : AppText.small),
-            if (i.estimated) Text('ước tính', style: AppText.small),
-          ],
-        ],
-      ),
+      detail: _where(i.place, i.expiresOn, i.estimated, group),
       trailing: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 130),
         child: Text('${formatNumber(i.quantity)} ${fridge.unitOf(i).name}', textAlign: TextAlign.end, style: AppText.rowTitle),
       ),
-      onTap: () => _openItem(i),
+      onTap: () => _open(ItemPage(store: _store, item: i, today: widget.today)),
     );
   }
+
+  Widget _cookedRow(Leftover l) => ListRow(
+    leading: FoodTile(dishArt(l.name) ?? 'r_new', tint: AppColors.neutral),
+    title: l.name,
+    detail: _where(l.place, l.expiresOn, l.estimated, Freshness.of(l.expiresOn, widget.today, widget.warnDays)),
+    trailing: Text('${l.servings} phần', style: AppText.rowTitle),
+    onTap: () => _open(LeftoverPage(store: _store, item: l, today: widget.today)),
+  );
+
+  Widget _where(Place place, DateTime? expiresOn, bool estimated, Freshness group) => Wrap(
+    spacing: 8,
+    children: [
+      Text(place.label, style: AppText.small),
+      if (expiresOn != null) ...[
+        Text(
+          expiryText(expiresOn, widget.today),
+          style: group == Freshness.expired || group == Freshness.expiring ? AppText.small.copyWith(color: _colorOf(group), fontWeight: FontWeight.w600) : AppText.small,
+        ),
+        if (estimated) Text('ước tính', style: AppText.small),
+      ],
+    ],
+  );
 
   static Color _colorOf(Freshness group) => switch (group) {
     Freshness.expired => AppColors.danger,

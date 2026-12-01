@@ -142,6 +142,8 @@ export async function seedDemo(base) {
     }
   }
   const mine = await call('GET', '/household/data', lan);
+  const cooked = mine.recipes.find((r) => r.name === 'Canh bí đỏ nấu tôm');
+  await call('POST', '/household/cook', minh, { requestId: key(), recipeId: cooked.id, servings: 6, items: [], leftover: { servings: 2, location: 'cool' } });
   for (const dish of FAVOURITES) {
     await call('PUT', `/household/recipes/${([...mine.recipes, ...mine.library].find((r) => r.name === dish) ?? fail(dish)).id}/favourite`, lan, { favourite: true });
   }

@@ -16,12 +16,13 @@ import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
 import '../food/food_tile.dart';
 import 'add_meal_page.dart';
-import 'outcome.dart';
+import 'cook_page.dart';
+import '../outcome.dart';
 import 'recipe_edit_page.dart';
 
 /// Xem một công thức, lượng nguyên liệu tính theo số người (FR-10). Trả về [Outcome] khi đã xóa hoặc đã xếp vào kế hoạch.
 class RecipePage extends StatefulWidget {
-  const RecipePage({super.key, required this.store, required this.recipeId, required this.today, this.servings, this.justSaved = false});
+  const RecipePage({super.key, required this.store, required this.recipeId, required this.today, this.servings, this.meal, this.justSaved = false});
 
   final HomeStore store;
   final int recipeId;
@@ -29,6 +30,7 @@ class RecipePage extends StatefulWidget {
 
   /// Mở từ một bữa thì xem theo số người của bữa đó.
   final int? servings;
+  final Meal? meal;
   final bool justSaved;
 
   @override
@@ -130,6 +132,14 @@ class _RecipePageState extends State<RecipePage> {
     if (done != null) close(done);
   }
 
+  Future<void> _cook(Recipe recipe, int servings) async {
+    final meal = _store.mealOf(widget.meal?.id ?? 0);
+    final done = await Navigator.of(context).push<Outcome>(
+      MaterialPageRoute(builder: (_) => CookPage(store: _store, recipe: recipe, today: widget.today, servings: servings, meal: meal == null || meal.cooked ? null : meal)),
+    );
+    if (done != null) close(done);
+  }
+
   Widget _actions(Recipe recipe) {
     final on = _store.favourites.contains(recipe.id);
     return Row(
@@ -176,7 +186,11 @@ class _RecipePageState extends State<RecipePage> {
       return ActionPage(
         messenger: _messenger,
         header: PageHeader(recipe.name, trailing: _actions(recipe)),
-        action: PrimaryButton('Thêm vào kế hoạch', busy: _busy, onPressed: () => _plan(recipe, people)),
+        action: ButtonPair(
+          primaryFlex: 1.6,
+          secondary: SecondaryButton('Đã nấu', icon: LucideIcons.cookingPot, onPressed: _busy ? null : () => _cook(recipe, people)),
+          primary: PrimaryButton('Thêm vào kế hoạch', busy: _busy, onPressed: () => _plan(recipe, people)),
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           children: [

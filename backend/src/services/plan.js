@@ -20,7 +20,7 @@ async function calculate(household, { startsOn, endsOn }) {
   const uses = await query(
     `SELECT m.id, m.plan_date AS day, m.servings, r.servings AS "for", i.food_id AS "foodId", i.quantity, i.unit_id AS "unitId"
        FROM meal_plans m JOIN recipes r ON r.id = m.recipe_id AND r.deleted_at IS NULL JOIN recipe_ingredients i ON i.recipe_id = r.id
-      WHERE m.household_id = $1 AND m.plan_date BETWEEN $2 AND $3 ORDER BY m.plan_date, m.id, i.position`,
+      WHERE m.household_id = $1 AND m.cooked_id IS NULL AND m.plan_date BETWEEN $2 AND $3 ORDER BY m.plan_date, m.id, i.position`,
     [household.id, today(), endsOn],
   );
   const inside = uses.filter((u) => u.day >= startsOn), ids = [...new Set(inside.map((u) => u.foodId))];

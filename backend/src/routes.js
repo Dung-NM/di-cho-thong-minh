@@ -2,8 +2,10 @@ import express from 'express';
 import { fail } from './lib/errors.js';
 import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
+import * as cooking from './services/cooking.js';
 import * as fridge from './services/fridge.js';
 import * as households from './services/households.js';
+import * as leftovers from './services/leftovers.js';
 import * as meals from './services/meals.js';
 import * as plan from './services/plan.js';
 import * as reminders from './services/reminders.js';
@@ -103,6 +105,15 @@ export function routes() {
     await whole(req, res);
   });
 
+  r.post('/household/cook', async (req, res) => {
+    const cookedId = await cooking.cook(req.user, req.household, req.body);
+    await whole(req, res, { cookedId }, 201);
+  });
+  r.post('/household/leftovers/:id/out', async (req, res) => {
+    const { undoId } = await leftovers.takeLeftover(req.user, req.household, req.params.id, req.body);
+    await whole(req, res, { undoId });
+  });
+
   r.post('/household/lists', async (req, res) => {
     const listId = await shopping.create(req.user, req.household, req.body);
     await whole(req, res, { listId }, 201);
@@ -129,6 +140,9 @@ export function routes() {
     await whole(req, res, { listId }, 201);
   });
   for (const [method, path, change] of [
+    ['post', 'cook/:id/undo', cooking.undoCook],
+    ['put', 'leftovers/:id', leftovers.updateLeftover],
+    ['post', 'leftovers/undo/:id', leftovers.undoLeftover],
     ['put', 'lists/:id', shopping.rename],
     ['delete', 'lists/:id', shopping.remove],
     ['post', 'lists/:id/restore', shopping.restore],

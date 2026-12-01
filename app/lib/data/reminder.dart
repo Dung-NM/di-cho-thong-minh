@@ -122,7 +122,7 @@ Future<Reminder?> _savedReminder(LocalStore local, DateTime today) async {
     final who = Snapshot.fromJson(jsonDecode(me) as Json), saved = jsonDecode(home) as Json;
     if (who.household == null || saved['owner'] != homeOwner(who.me, who.household!)) return null;
     final fridge = Fridge.fromJson(saved['data'] as Json);
-    return reminderOf([for (final i in fridge.items) (name: fridge.catalog.foodOf(i.foodId).name, expiresOn: i.expiresOn)], who.household!.warnDays, today);
+    return reminderOf([for (final i in fridge.items) (name: fridge.catalog.foodOf(i.foodId).name, expiresOn: i.expiresOn), for (final l in fridge.leftovers) (name: l.name, expiresOn: l.expiresOn)], who.household!.warnDays, today);
   } on Object catch (e) {
     debugPrint('Không đọc được dữ liệu trên máy để nhắc hạn: $e');
     return null;
