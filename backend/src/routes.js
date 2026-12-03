@@ -10,6 +10,7 @@ import * as meals from './services/meals.js';
 import * as plan from './services/plan.js';
 import * as reminders from './services/reminders.js';
 import * as shopping from './services/shopping.js';
+import * as suggest from './services/suggest.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
 
@@ -105,6 +106,13 @@ export function routes() {
     await whole(req, res);
   });
 
+  r.post('/household/menu', async (req, res) => {
+    send(res, await suggest.menu(req.household, req.body, await fridge.everything(req.user, req.household)));
+  });
+  r.post('/household/menu/save', async (req, res) => {
+    const added = await suggest.saveMenu(req.household, req.body);
+    await whole(req, res, { added }, 201);
+  });
   r.post('/household/cook', async (req, res) => {
     const cookedId = await cooking.cook(req.user, req.household, req.body);
     await whole(req, res, { cookedId }, 201);

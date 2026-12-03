@@ -42,6 +42,11 @@ không in mã nữa; trước khi đưa lên mạng phải nối hộp thư ở 
 `backend/src/rules/reminder.js` và `app/lib/data/reminder.dart`, cùng kiểm bằng `backend/test/reminder_cases.json`.
 Thêm kênh nhắc mới thì thêm một `ReminderChannel` vào danh sách trong `remindMain`.
 
+## Gợi ý món và thực đơn
+
+Luật xếp hạng món theo tủ và luật xếp thực đơn nằm ở `backend/src/rules/suggest.js`: đủ đồ nấu ngay đứng trước, rồi món dùng
+đồ sắp hết hạn, rồi món nhà có sẵn nhiều nguyên liệu. App chỉ hiện kết quả; bữa ăn chỉ được tạo khi người dùng xem lại và bấm lưu.
+
 ## Quản trị viên
 
 Quản trị viên sửa danh mục chung ở tab Gia đình, mục Danh mục thực phẩm. Cấp quyền theo email đã đăng ký;

@@ -9,6 +9,7 @@ import { allMeals, allRecipes, favourites, library } from './meals.js';
 import { allLeftovers } from './leftovers.js';
 import { once } from './once.js';
 import { allLists } from './shopping.js';
+import { suggestions } from './suggest.js';
 
 const PLACES = ['cool', 'freezer', 'pantry'];
 const MAX_AT_ONCE = 100;
@@ -21,7 +22,7 @@ const ITEMS = `SELECT i.id, i.food_id AS "foodId", i.quantity, i.unit_id AS "uni
 
 /** Mọi thứ app cần trong một lần gọi: tên món luôn khớp với tủ, danh sách và công thức, mất mạng vẫn xem được đủ. */
 export async function everything(user, household) {
-  return {
+  const view = {
     catalog: await forHousehold(household),
     items: await query(ITEMS, [household.id]),
     leftovers: await allLeftovers(household),
@@ -37,6 +38,7 @@ export async function everything(user, household) {
     ),
     common: (await query('SELECT id FROM foods WHERE common_rank IS NOT NULL AND household_id IS NULL AND hidden_at IS NULL ORDER BY common_rank')).map((r) => r.id),
   };
+  return { ...view, suggestions: suggestions(household, view) };
 }
 
 // ---------- Cất vào ----------

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'catalog.dart';
 import 'dates.dart';
 import 'fridge.dart';
 import 'models.dart';
@@ -79,6 +80,14 @@ class Recipe {
 
   List<String> get stepList => [for (final s in steps.split('\n')) if (s.isNotEmpty) s];
 
+  /// Tên món khớp, hoặc món có đủ các nguyên liệu gõ cách nhau bằng dấu phẩy: "trứng, cà chua".
+  bool matches(String text, Catalog catalog) {
+    final q = plain(text);
+    if (plain(name).contains(q)) return true;
+    final foods = [for (final i in ingredients) plain(catalog.foodOf(i.foodId).name)];
+    return q.split(',').every((word) => foods.any((f) => f.contains(word.trim())));
+  }
+
   /// "750 g" khi nấu cho [people] người.
   String amountText(Ingredient i, int people, Fridge fridge) {
     final quantity = people == servings ? i.quantity : tidyAmount(i.quantity * people / servings);
@@ -96,6 +105,7 @@ extension RecipeDraftJson on RecipeDraft {
 /// Các ngăn của màn công thức.
 enum RecipeShelf {
   all('Tất cả'),
+  fridge('Hợp với tủ'),
   mine('Của nhà'),
   shared('Có sẵn'),
   favourite('Yêu thích'),

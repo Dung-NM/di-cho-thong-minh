@@ -268,6 +268,30 @@ void main() {
     await shot(tester, 'sua_nguyen_lieu');
   });
 
+  testWidgets('ảnh gợi ý món và thực đơn', (tester) async {
+    usePhone(tester);
+    final server = MealServer(items: fullFridge(), library: someLibrary(), suggestions: [suggestJson(503, spices: [9], expiring: [7]), suggestJson(2, missing: [1], expiring: [1]), suggestJson(1, missing: [6, 10])])
+      ..menu = [dishJson('2026-12-27', 'dinner', 2, [1]), dishJson('2026-12-27', 'dinner', 503, [501]), dishJson('2026-12-28', 'dinner', 502, [1]), dishJson('2026-12-28', 'dinner', 3)];
+    await openApp(tester, server: server);
+    await openTab(tester, 'Bữa ăn');
+    await tester.tap(find.text('Gợi ý thực đơn'));
+    await shot(tester, 'goi_y_thuc_don');
+    await tester.tap(find.text('Xem gợi ý'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gà kho gừng'));
+    await shot(tester, 'thuc_don');
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Công thức'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hợp với tủ'));
+    await shot(tester, 'hop_voi_tu');
+    await tester.tap(find.text('Thịt bò xào hành tây'));
+    await shot(tester, 'nha_con_thieu');
+  });
+
   testWidgets('ảnh nấu xong, món đã nấu, kiểm tra tủ', (tester) async {
     usePhone(tester);
     await openApp(tester, server: MealServer(items: fullFridge(), leftovers: [leftoverJson(1, 'Canh chua cá lóc', 2), leftoverJson(2, 'Sườn rim', 3, location: 'freezer', left: 40)]));

@@ -281,7 +281,7 @@ Map<String, dynamic> leftoverJson(int id, String name, int servings, {String loc
 };
 
 /// Cùng dạng với GET /household/data. Mặc định là nhà mới: tủ trống, chưa có danh sách.
-Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], List<Map<String, dynamic>> leftovers = const [], Map<String, dynamic>? catalog}) => {
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], List<Map<String, dynamic>> leftovers = const [], List<Map<String, dynamic>> suggestions = const [], Map<String, dynamic>? catalog}) => {
   'catalog': catalog ?? catalogJson(),
   'items': items,
   'leftovers': leftovers,
@@ -291,6 +291,7 @@ Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], Li
   'recipes': recipes,
   'library': library,
   'favourites': favourites,
+  'suggestions': suggestions,
   'meals': meals,
 };
 

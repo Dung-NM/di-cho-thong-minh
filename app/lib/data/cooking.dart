@@ -24,12 +24,22 @@ class CookLine {
   bool get mismatched => take == 0;
 }
 
+/// Lượng một nguyên liệu cần khi nấu cho [people] người.
+double needOf(Ingredient i, Recipe recipe, int people) => people == recipe.servings ? i.quantity : tidyAmount(i.quantity * people / recipe.servings);
+
+/// Còn thiếu bao nhiêu theo đơn vị của công thức, 0 là đủ. Tủ ghi theo đơn vị không đổi được thì coi như không có (BR-02).
+double shortageOf(Ingredient i, Recipe recipe, int people, Fridge fridge, DateTime today) {
+  final food = fridge.catalog.foodOf(i.foodId), unit = fridge.catalog.unitOf(i.unitId), need = needOf(i, recipe, people);
+  final have = [for (final s in fridge.stockOf(food, today)) ?convertAmount(food, s.quantity, s.unit, unit)].firstOrNull ?? 0;
+  return have >= need * 0.999 ? 0 : need - have;
+}
+
 /// Các món trừ được khỏi tủ và những món tủ không có, khi nấu [recipe] cho [people] người. Không đụng tới đồ quá hạn (BR-05).
 ({List<CookLine> lines, List<Food> missing}) cookLines(Recipe recipe, int people, Fridge fridge, DateTime today) {
   final lines = <CookLine>[], missing = <Food>[];
   for (final i in recipe.ingredients) {
     final food = fridge.catalog.foodOf(i.foodId), unit = fridge.catalog.unitOf(i.unitId), stock = fridge.stockOf(food, today);
-    final need = people == recipe.servings ? i.quantity : tidyAmount(i.quantity * people / recipe.servings);
+    final need = needOf(i, recipe, people);
     if (stock.isEmpty) {
       missing.add(food);
       continue;

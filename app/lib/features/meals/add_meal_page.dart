@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/home_store.dart';
 import '../../data/meals.dart';
 import '../../data/request_id.dart';
-import '../../data/text.dart';
 import '../../ui/buttons.dart';
 import '../../ui/closing.dart';
 import '../../ui/form.dart';
@@ -116,8 +115,8 @@ class _AddMealPageState extends State<AddMealPage> with FormSubmit {
           ),
         );
       }
-      final text = _query.text.trim(), q = plain(text);
-      final found = [for (final r in all) if (r.id == _first && plain(r.name).contains(q)) r, for (final r in all) if (r.id != _first && plain(r.name).contains(q)) r];
+      final text = _query.text.trim(), catalog = _store.fridge!.catalog;
+      final found = [for (final r in all) if (r.id == _first && r.matches(text, catalog)) r, for (final r in all) if (r.id != _first && r.matches(text, catalog)) r];
       Widget box(Widget child, double below) => SliverToBoxAdapter(child: Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, below), child: child));
       return ActionPage(
         header: const PageHeader('Thêm món vào kế hoạch'),
@@ -136,7 +135,7 @@ class _AddMealPageState extends State<AddMealPage> with FormSubmit {
               ),
             ),
             box(PeopleLine(label: 'Nấu cho', value: _servings, onChanged: (n) => _change(() => _servings = n)), 14),
-            box(SearchField(hint: 'Tìm công thức', controller: _query, onChanged: (_) => setState(() {})), 14),
+            box(SearchField(hint: 'Tìm món hoặc nguyên liệu', controller: _query, onChanged: (_) => setState(() {})), 14),
             if (found.isNotEmpty) SliverPanel(count: found.length, itemBuilder: (_, i) => _row(found[i])) else SliverToBoxAdapter(child: NoRecipeFound(text, onAdd: _newRecipe)),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],

@@ -179,3 +179,22 @@ class AppIconButton extends StatelessWidget {
     ),
   );
 }
+
+/// Ô đánh dấu giữ hay bỏ một dòng; bấm vào cả dòng nên ô chỉ để nhìn.
+class CheckBox extends StatelessWidget {
+  const CheckBox(this.on, {super.key});
+
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 26,
+    height: 26,
+    decoration: BoxDecoration(
+      color: on ? AppColors.green : AppColors.surface,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: on ? AppColors.green : AppColors.chevron, width: 2),
+    ),
+    child: on ? const Icon(LucideIcons.check, size: 18, color: AppColors.surface) : null,
+  );
+}

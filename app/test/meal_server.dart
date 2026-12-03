@@ -29,6 +29,10 @@ List<Map<String, dynamic>> homeRecipes() => [
   recipeJson(4, 'Ba chỉ rang', [(2, 400, 1)]),
 ];
 
+Map<String, dynamic> suggestJson(int recipeId, {List<int> missing = const [], List<int> spices = const [], List<int> expiring = const []}) => {'recipeId': recipeId, 'missing': missing, 'spices': spices, 'expiring': expiring};
+
+Map<String, dynamic> dishJson(String date, String meal, int recipeId, [List<int> others = const []]) => {'date': date, 'meal': meal, 'recipeId': recipeId, 'others': others};
+
 Map<String, dynamic> needJson(int foodId, int unitId, {required num need, num have = 0, required num buy, num? full, num? stock, num late = 0, List<(num, int)> other = const [], bool check = false}) => {
   'foodId': foodId, 'unitId': unitId, 'need': need, 'have': have, 'buy': buy, 'full': full ?? need, 'stock': stock ?? have, 'late': late, 'check': check, //
   'other': [for (final (quantity, unit) in other) {'quantity': quantity, 'unitId': unit}],
@@ -52,13 +56,16 @@ List<Map<String, dynamic>> weekMeals() => [
 
 /// Máy chủ giả làm đúng luật của máy chủ thật ở phần bữa ăn.
 class MealServer extends FakeServer {
-  MealServer({List<Map<String, dynamic>>? recipes, List<Map<String, dynamic>>? meals, List<Map<String, dynamic>>? items, Map<String, dynamic>? catalog, this.library = const [], List<Map<String, dynamic>>? leftovers})
+  MealServer({List<Map<String, dynamic>>? recipes, List<Map<String, dynamic>>? meals, List<Map<String, dynamic>>? items, Map<String, dynamic>? catalog, this.library = const [], List<Map<String, dynamic>>? leftovers, this.suggestions = const []})
     : recipes = recipes ?? homeRecipes(), meals = meals ?? weekMeals(), items = items ?? [], catalog = catalog ?? catalogJson(), leftovers = leftovers ?? [], super() {
     on['GET /household/data'] = (_) => _reply();
     fallback = _handle;
   }
 
-  final List<Map<String, dynamic>> recipes, meals, items, library, leftovers;
+  final List<Map<String, dynamic>> recipes, meals, items, library, leftovers, suggestions;
+
+  /// Thực đơn máy chủ sẽ gợi ý; null là mọi bữa đã có món.
+  List<Map<String, dynamic>>? menu = const [];
   final favourites = <int>[];
   final Map<String, dynamic> catalog;
   final sent = <Map<String, dynamic>>[];
@@ -75,7 +82,7 @@ class MealServer extends FakeServer {
 
   http.Response _reply([Map<String, dynamic> more = const {}]) {
     final alive = {for (final r in [...recipes, ...library]) r['id']};
-    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog, library: library, favourites: favourites, leftovers: leftovers), ...more}});
+    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog, library: library, favourites: favourites, leftovers: leftovers, suggestions: suggestions), ...more}});
   }
 
   Map<String, dynamic>? _find(List<Map<String, dynamic>> rows, int id) => rows.where((r) => r['id'] == id).firstOrNull;
@@ -89,6 +96,20 @@ class MealServer extends FakeServer {
     if (key.contains('/household/cook') || key.contains('/household/leftovers') || key.contains('/household/fridge')) {
       sent.add({'call': key, ...body});
       return _reply({'cookedId': 900, 'undoId': 901});
+    }
+    if (key.startsWith('POST /household/menu')) {
+      sent.add({'call': key, ...body});
+      if (key.endsWith('/save')) return _reply({'added': (body['items'] as List).length});
+      return jsonResponse({'data': {'full': menu == null, 'dishes': menu ?? <Object>[]}});
+    }
+    if (key == 'POST /household/lists') {
+      sent.add({'call': key, ...body});
+      lists.add({'id': 700, 'name': body['name'], 'startsOn': body['startsOn'], 'endsOn': body['endsOn'], 'status': 'draft', 'fromPlan': false, 'items': <Map<String, dynamic>>[]});
+      return _reply({'listId': 700});
+    }
+    if (key.startsWith('POST /household/lists/')) {
+      sent.add({'call': key, ...body});
+      return _reply();
     }
     if (!key.contains('/household/recipes') && !key.contains('/household/meals') && !key.contains('/household/plan')) return null;
     sent.add({'call': key, ...body});

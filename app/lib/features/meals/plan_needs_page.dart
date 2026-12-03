@@ -196,7 +196,7 @@ class _PlanNeedsPageState extends State<PlanNeedsPage> with FormSubmit {
     return Semantics(
       checked: on,
       child: ListRow(
-        leading: _Box(on),
+        leading: CheckBox(on),
         title: name,
         struck: !on,
         onTap: () => _change(() => on ? _off.add(r.key) : _off.remove(r.key)),
@@ -244,25 +244,6 @@ class _PlanNeedsPageState extends State<PlanNeedsPage> with FormSubmit {
     title: _nameOf(r),
     subtitle: r.why(_fridge),
     trailing: LinkButton('Vẫn mua', semanticLabel: 'Vẫn mua ${_nameOf(r)}', onPressed: busy ? null : () => _force(r)),
-  );
-}
-
-/// Ô đánh dấu mua hay không.
-class _Box extends StatelessWidget {
-  const _Box(this.on);
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 26,
-    height: 26,
-    decoration: BoxDecoration(
-      color: on ? AppColors.green : AppColors.surface,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: on ? AppColors.green : AppColors.chevron, width: 2),
-    ),
-    child: on ? const Icon(LucideIcons.check, size: 18, color: AppColors.surface) : null,
   );
 }
 

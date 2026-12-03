@@ -7,6 +7,7 @@ import 'dates.dart';
 import 'fridge.dart';
 import 'local_store.dart';
 import 'models.dart';
+import 'text.dart';
 import 'token_store.dart';
 
 /// Lời nhắc hết hạn của một ngày, gộp mọi món (FR-09, BR-11).
@@ -65,9 +66,6 @@ class NoReminders implements Reminders {
 
 const _maxNames = 12;
 
-/// Tên đứng sau dấu phẩy thì viết thường, trừ tên viết hoa cả chữ như KFC.
-String _midSentence(String name) => RegExp(r'^\p{Lu}(\p{Ll}|$)', unicode: true).hasMatch(name) ? name[0].toLowerCase() + name.substring(1) : name;
-
 /// Lời nhắc gộp mọi món sắp hết hạn; null khi không có món nào.
 ///
 /// Giống hệt backend/src/rules/reminder.js, dùng lúc mất mạng. Cả hai cùng được kiểm bằng backend/test/reminder_cases.json.
@@ -85,7 +83,7 @@ Reminder? reminderOf(Iterable<({String name, DateTime? expiresOn})> items, int w
   }
   final parts = [
     for (final MapEntry(key: left, value: names) in days.entries)
-      '${[for (final (i, MapEntry(key: name, value: times)) in names.entries.indexed) (i == 0 ? name : _midSentence(name)) + (times > 1 ? ' ($times lần cất)' : '')].join(', ')} '
+      '${[for (final (i, MapEntry(key: name, value: times)) in names.entries.indexed) (i == 0 ? name : midSentence(name)) + (times > 1 ? ' ($times lần cất)' : '')].join(', ')} '
           '${left == 0 ? 'hết hạn hôm nay' : 'còn $left ngày'}.',
     if (sorted.length > _maxNames) 'Và ${sorted.length - _maxNames} món khác.',
   ];

@@ -10,6 +10,9 @@ final _combining = RegExp('[\u0300-\u036f]'); // dấu gõ rời, vài bàn phí
 /// Bỏ dấu và viết thường, để gõ "ca chua" vẫn tìm ra "Cà chua".
 String plain(String text) => text.toLowerCase().replaceAll(_combining, '').split('').map((c) => _plain[c] ?? c).join().trim();
 
+/// Tên đứng giữa câu thì viết thường, trừ tên viết hoa cả chữ như KFC.
+String midSentence(String name) => RegExp(r'^\p{Lu}(\p{Ll}|$)', unicode: true).hasMatch(name) ? name[0].toLowerCase() + name.substring(1) : name;
+
 /// 1000 → "1.000", 1.5 → "1,5".
 String formatNumber(num value) {
   final [whole, ...rest] = ((value * 1000).round() / 1000).toString().split('.');

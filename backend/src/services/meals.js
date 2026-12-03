@@ -17,7 +17,7 @@ const DAYS_AHEAD = 366;
 /** App cho hoàn tác trong 10 giây; máy chủ chờ lâu hơn để mạng chậm vẫn kịp. */
 const UNDO_WINDOW = '2 minutes';
 
-const MEALS = { breakfast: 'sáng', lunch: 'trưa', dinner: 'tối' };
+export const MEALS = { breakfast: 'sáng', lunch: 'trưa', dinner: 'tối' };
 
 /** Loại món, để xếp một bữa có đủ mặn, rau, canh. */
 const KINDS = ['main', 'vegetable', 'soup', 'onebowl', 'light'];
@@ -248,6 +248,15 @@ export async function addMeal(household, body) {
     recipe = await usableRecipe(household, body.recipeId);
     await query('INSERT INTO meal_plans (household_id, plan_date, meal, recipe_id, servings) VALUES ($1, $2, $3, $4, $5)', [household.id, date, meal, recipe.id, servings]);
   }), () => mealExists(recipe, meal, date)());
+}
+
+/** Xếp một món của thực đơn, trong giao dịch của bên gọi; món đã có đúng bữa đó thì thôi. Trả về số món vừa thêm. */
+export async function addDish(household, body) {
+  const date = readPlanDate(body);
+  const meal = readChoice(body, 'meal', Object.keys(MEALS), 'Chọn bữa sáng, trưa hoặc tối');
+  const servings = readServings(body);
+  const recipe = await usableRecipe(household, body.recipeId);
+  return (await query('INSERT INTO meal_plans (household_id, plan_date, meal, recipe_id, servings) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id', [household.id, date, meal, recipe.id, servings])).length;
 }
 
 /** Dời sang ngày khác hoặc đổi số người (FR-11). */

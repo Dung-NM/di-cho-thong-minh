@@ -13,6 +13,7 @@ import 'models.dart';
 import 'plan_needs.dart';
 import 'request_id.dart';
 import 'shopping.dart';
+import 'suggest.dart';
 import 'text.dart';
 
 /// Danh mục, tủ lạnh, danh sách mua và bữa ăn của nhà. Mỗi thay đổi xong, máy chủ gửi lại tất cả.
@@ -47,6 +48,9 @@ class HomeStore extends ChangeNotifier {
 
   /// Mã các công thức người này yêu thích.
   Set<int> favourites = const {};
+
+  /// Món nấu được từ tủ, hợp nhất đứng trước, theo mã công thức.
+  Map<int, Suggestion> suggestions = const {};
 
   /// Kế hoạch bữa ăn, xếp theo ngày rồi tới bữa. Công thức của mỗi bữa luôn có trong [recipes] hoặc [library].
   List<Meal> meals = const [];
@@ -143,6 +147,7 @@ class HomeStore extends ChangeNotifier {
     library = [for (final r in (j['library'] as List? ?? const []).cast<Json>()) Recipe.fromJson(r, isShared: true)];
     dishes = [...recipes, for (final r in library) if (!r.hidden) r]..sort((a, b) => plain(a.name).compareTo(plain(b.name)));
     favourites = {...(j['favourites'] as List? ?? const []).cast<int>()};
+    suggestions = {for (final s in (j['suggestions'] as List? ?? const []).cast<Json>()) s['recipeId'] as int: Suggestion.fromJson(s)};
     meals = [for (final m in (j['meals'] as List? ?? const []).cast<Json>()) Meal.fromJson(m)]
       ..sort((a, b) => [a.day.compareTo(b.day), a.time.index - b.time.index, a.id - b.id].firstWhere((n) => n != 0, orElse: () => 0));
     _online();
@@ -294,6 +299,7 @@ class HomeStore extends ChangeNotifier {
   /// Các công thức trong một ngăn; phổ biến thì nhiều nhà nấu đứng trước.
   List<Recipe> dishesIn(RecipeShelf shelf) => switch (shelf) {
     RecipeShelf.all => dishes,
+    RecipeShelf.fridge => [for (final id in suggestions.keys) ?recipeOf(id)],
     RecipeShelf.mine => recipes,
     RecipeShelf.shared => [for (final r in dishes) if (r.isShared) r],
     RecipeShelf.favourite => [for (final r in dishes) if (favourites.contains(r.id)) r],
@@ -310,6 +316,19 @@ class HomeStore extends ChangeNotifier {
   Future<void> updateMeal(Meal meal, {required DateTime day, required int servings}) =>
       _change(() => _api.put('/household/meals/${meal.id}', {'version': meal.version, 'date': formatDay(day), 'servings': servings}));
   Future<void> removeMeal(int id) => _change(() => _api.delete('/household/meals/$id'));
+
+  /// Thực đơn gợi ý cho các bữa còn trống, chưa lưu gì. Null là mọi bữa đã có món.
+  Future<List<MenuDish>?> suggestMenu({required DateTime from, required int days, required Set<MealTime> times, required int dishes, required int servings}) async {
+    if (_marks.isNotEmpty) await _flush();
+    final data = (await _api.post('/household/menu', {'startsOn': formatDay(from), 'days': days, 'meals': [for (final t in times) t.name], 'dishes': dishes, 'servings': servings}))! as Json;
+    return data['full'] as bool ? null : [for (final d in (data['dishes'] as List).cast<Json>()) MenuDish.fromJson(d)];
+  }
+
+  /// Trả về số món đã xếp; món có sẵn trong đúng bữa đó thì máy chủ bỏ qua.
+  Future<int> saveMenu(List<MenuDish> dishes, int servings, RequestKey request) async {
+    final items = [for (final d in dishes) {'date': formatDay(d.day), 'meal': d.time.name, 'recipeId': d.recipeId}];
+    return (await _change(() => _api.post('/household/menu/save', {'requestId': request.of('$servings $items'), 'servings': servings, 'items': items})))['added'] as int;
+  }
 
   /// Nấu xong: trừ [lines] khỏi tủ, cất phần thừa. Trả về mã lần nấu để hoàn tác. Món đã đánh dấu mua mà chưa gửi thì gửi trước, kẻo tủ thiếu đồ.
   Future<int> cook({required int recipeId, Meal? meal, required int servings, required List<Ingredient> lines, LeftoverDraft? leftover, required RequestKey request}) async {

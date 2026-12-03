@@ -5,7 +5,6 @@ import '../../data/api_client.dart';
 import '../../data/dates.dart';
 import '../../data/home_store.dart';
 import '../../data/meals.dart';
-import '../../data/text.dart';
 import '../../ui/buttons.dart';
 import '../../ui/food_art.dart';
 import '../../ui/inputs.dart';
@@ -19,6 +18,7 @@ import 'add_meal_page.dart';
 import 'cook_page.dart';
 import 'dish_tile.dart';
 import 'meal_sheet.dart';
+import 'menu_page.dart';
 import '../outcome.dart';
 import 'recipe_edit_page.dart';
 import 'recipe_page.dart';
@@ -82,6 +82,8 @@ class MealsTabState extends State<MealsTab> {
   }
 
   Future<void> _add(DateTime day) async => _report(await _push<Outcome>(AddMealPage(store: _store, today: widget.today, day: day, servings: _store.usualServings)));
+
+  Future<void> _suggest() async => _report(await _push<Outcome>(MenuPage(store: _store, today: widget.today)));
 
   Future<void> _openMeal(Meal meal) async {
     final recipe = _store.recipeOf(meal.recipeId)!;
@@ -162,6 +164,8 @@ class MealsTabState extends State<MealsTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ..._notes('kế hoạch'),
+              SecondaryButton('Gợi ý thực đơn', icon: LucideIcons.lightbulb, onPressed: _suggest),
+              const SizedBox(height: 12),
               Panel(
                 children: [
                   for (final day in days)
@@ -190,8 +194,8 @@ class MealsTabState extends State<MealsTab> {
         message: 'Ghi lại món nhà hay nấu để xếp vào kế hoạch và tính đồ cần mua.',
       );
     }
-    final text = _query.text.trim(), q = plain(text);
-    final all = _store.dishesIn(_shelf), found = [for (final r in all) if (plain(r.name).contains(q)) r];
+    final text = _query.text.trim();
+    final all = _store.dishesIn(_shelf), found = [for (final r in all) if (r.matches(text, _store.fridge!.catalog)) r];
     return CustomScrollView(
       key: const PageStorageKey('cong-thuc'),
       physics: const AlwaysScrollableScrollPhysics(),
@@ -203,7 +207,7 @@ class MealsTabState extends State<MealsTab> {
             child: Column(
               children: [
                 ..._notes('công thức'),
-                SearchField(hint: 'Tìm công thức', controller: _query, onChanged: (_) => setState(() {})),
+                SearchField(hint: 'Tìm món hoặc nguyên liệu', controller: _query, onChanged: (_) => setState(() {})),
               ],
             ),
           ),
@@ -216,7 +220,7 @@ class MealsTabState extends State<MealsTab> {
         ),
         if (found.isNotEmpty)
           SliverPanel(count: found.length, itemBuilder: (_, i) => _recipeRow(found[i]))
-        else if (q.isNotEmpty)
+        else if (text.isNotEmpty)
           SliverToBoxAdapter(child: NoRecipeFound(text, onAdd: _newRecipe))
         else
           SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(32, 24, 32, 0), child: Text(_nothingIn(_shelf), textAlign: TextAlign.center, style: AppText.body.copyWith(color: AppColors.muted)))),
@@ -226,6 +230,7 @@ class MealsTabState extends State<MealsTab> {
   }
 
   static String _nothingIn(RecipeShelf shelf) => switch (shelf) {
+    RecipeShelf.fridge => 'Tủ chưa có đồ cho công thức nào. Cất đồ vào tủ rồi xem lại nhé.',
     RecipeShelf.favourite => 'Mở một công thức rồi bấm hình trái tim để giữ món đó ở đây.',
     RecipeShelf.popular => 'Món được các nhà xếp vào kế hoạch sẽ hiện ở đây.',
     RecipeShelf.shared => 'Chưa có công thức có sẵn nào.',
@@ -237,6 +242,8 @@ class MealsTabState extends State<MealsTab> {
     title: r.name,
     subtitle: _shelf == RecipeShelf.popular
         ? '${r.homes} nhà đang nấu'
+        : _shelf == RecipeShelf.fridge
+        ? _store.suggestions[r.id]!.why(_store.fridge!.catalog)
         : ['${r.servings} người', '${r.ingredients.length} nguyên liệu', if (r.isShared && _shelf != RecipeShelf.shared) 'có sẵn'].join(' · '),
     trailing: _store.favourites.contains(r.id) && _shelf != RecipeShelf.favourite ? const Icon(Icons.favorite, size: 18, color: AppColors.danger, semanticLabel: 'Yêu thích') : null,
     showChevron: true,
