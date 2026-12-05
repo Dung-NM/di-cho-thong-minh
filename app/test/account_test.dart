@@ -259,7 +259,7 @@ void main() {
     server.me = snapshot(isAdmin: true, household: householdJson());
     await openTab(tester, 'Đi chợ');
     await openTab(tester, 'Gia đình');
-    expect(find.text('Danh mục thực phẩm'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Danh mục thực phẩm'), 100, scrollable: find.byType(Scrollable).hitTestable().last);
   });
 
   testWidgets('đang mở bảng mời mà bị mất gia đình: bảng đóng, về màn Vào gia đình', (tester) async {

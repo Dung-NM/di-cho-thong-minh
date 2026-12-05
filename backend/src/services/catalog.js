@@ -22,7 +22,9 @@ const FOODS = `SELECT f.id, f.name, f.art, f.category_id AS "categoryId", f.unit
     f.household_id IS NOT NULL AS "isPrivate", f.hidden_at IS NOT NULL AS hidden,
     CASE WHEN f.own_days THEN json_build_object('needsExpiry', COALESCE(f.needs_expiry, TRUE), 'days', ${DAYS('f')}) END AS own,
     COALESCE((SELECT json_agg(json_build_object('unitId', k.unit_id, 'kind', k.kind, 'factor', k.factor) ORDER BY k.unit_id)
-                FROM food_conversions k WHERE k.food_id = f.id), '[]') AS conversions`;
+                FROM food_conversions k WHERE k.food_id = f.id), '[]') AS conversions,
+    (SELECT json_build_object('kcal', n.kcal * n.edible, 'protein', n.protein * n.edible, 'fat', n.fat * n.edible, 'carb', n.carb * n.edible, 'unitGrams', n.unit_grams)
+       FROM food_nutrition n WHERE n.food_id = f.id) AS nutrition`;
 
 /** Toàn bộ danh mục chung, kể cả mục đang ẩn. Món riêng của các gia đình không lộ ra ở đây. */
 export async function forAdmin() {

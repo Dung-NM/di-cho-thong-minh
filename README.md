@@ -47,6 +47,23 @@ Thêm kênh nhắc mới thì thêm một `ReminderChannel` vào danh sách tron
 Luật xếp hạng món theo tủ và luật xếp thực đơn nằm ở `backend/src/rules/suggest.js`: đủ đồ nấu ngay đứng trước, rồi món dùng
 đồ sắp hết hạn, rồi món nhà có sẵn nhiều nguyên liệu. App chỉ hiện kết quả; bữa ăn chỉ được tạo khi người dùng xem lại và bấm lưu.
 
+Dị ứng, chế độ ăn, món không ăn của từng người được dò theo tên thực phẩm, tên món và cách nấu (`backend/src/rules/diets.js`).
+
+**Hôm nay nấu gì** hỏi Claude nếu máy chủ có khóa, không thì xếp theo luật. Bật AI bằng một trong hai cách rồi chạy lại máy chủ:
+
+    ant auth login   # rồi ghi AI=on vào backend/.env; hoặc ghi ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+
+Mỗi lần hỏi tốn phí theo tài khoản của bạn, tối đa 20 lần mỗi giờ cho một nhà. Máy chủ gửi đi tên và lượng đồ trong tủ, danh mục, tên
+công thức, điều cần tránh, ý thích và câu người dùng viết; không gửi tên người, tên nhà hay email. Mẫu mặc định là Claude Opus 5.6, Anthropic giữ dữ liệu
+gửi tới mẫu này 30 ngày. Khi mẫu này từ chối trả lời, máy chủ cho phép chuyển sang mẫu dự phòng của Anthropic (`fallbacks`).
+
+Câu trả lời của AI không được dùng ngay: `backend/src/rules/ideas.js` loại món dùng thực phẩm không có trong danh mục, sai đơn vị, lượng vô lý, trái điều
+phải tránh, hay có cách nấu nhắc tới thứ không nằm trong nguyên liệu. Đánh giá chất lượng gợi ý trên 12 tình huống mẫu:
+
+    cd backend && npm run eval   # có khóa AI thì gọi AI 12 lần; kết quả ở backend/eval/results.md
+
+Dinh dưỡng mỗi người là số ước tính từ USDA FoodData Central, bộ SR Legacy (4/2018). Mã tra cứu của từng món nằm trong `backend/src/db/migrations/010_nutrition.sql`.
+
 ## Quản trị viên
 
 Quản trị viên sửa danh mục chung ở tab Gia đình, mục Danh mục thực phẩm. Cấp quyền theo email đã đăng ký;

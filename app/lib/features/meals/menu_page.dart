@@ -14,6 +14,7 @@ import '../../ui/inputs.dart';
 import '../../ui/panels.dart';
 import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
+import '../eating/eaters_choice.dart';
 import '../outcome.dart';
 
 /// Chọn mấy ngày, bữa nào, mấy người để app gợi ý thực đơn từ đồ trong tủ. Trả về [Outcome] khi đã lưu.
@@ -33,6 +34,7 @@ class _MenuPageState extends State<MenuPage> with FormSubmit {
   int _days = 3, _dishes = 2;
   final _times = {MealTime.dinner};
   late int _servings = widget.store.usualServings;
+  late Set<int> _eaters = {for (final e in widget.store.eaters) e.userId};
 
   void _change(VoidCallback change) => setState(() {
     change();
@@ -40,7 +42,7 @@ class _MenuPageState extends State<MenuPage> with FormSubmit {
   });
 
   Future<void> _next() => submit({}, () async {
-    final dishes = await widget.store.suggestMenu(from: _from, days: _days, times: _times, dishes: _dishes, servings: _servings);
+    final dishes = await widget.store.suggestMenu(from: _from, days: _days, times: _times, dishes: _dishes, servings: _servings, eaters: EatersChoice.toSend(widget.store, _eaters));
     if (!mounted) return;
     if (dishes == null || dishes.isEmpty) {
       setState(() => formError = dishes == null ? 'Những bữa này đã có món cả rồi. Bạn chọn ngày hoặc bữa khác nhé.' : 'Chưa có công thức phù hợp để gợi ý.');
@@ -87,6 +89,7 @@ class _MenuPageState extends State<MenuPage> with FormSubmit {
         onChanged: (n) => _change(() => _dishes = n),
       ),
       const SizedBox(height: 14),
+      EatersChoice(store: widget.store, selected: _eaters, onChanged: (v) => _change(() => _eaters = v)),
       PeopleLine(label: 'Nấu cho', value: _servings, onChanged: (n) => _change(() => _servings = n)),
     ],
   );

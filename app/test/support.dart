@@ -205,6 +205,11 @@ Future<void> expectTouchTargets(WidgetTester tester) async {
 Map<String, dynamic> _days(int? cool, int? freezer, int? pantry) => {'cool': cool, 'freezer': freezer, 'pantry': pantry};
 
 /// Danh mục rút gọn, cùng dạng với GET /admin/catalog.
+const _nutrition = {
+  'Thịt bò thăn': {'kcal': 131, 'protein': 22.1, 'fat': 4.08, 'carb': 0, 'unitGrams': null}, 'Trứng gà': {'kcal': 143, 'protein': 12.6, 'fat': 9.51, 'carb': 0.72, 'unitGrams': 50}, //
+  'Hành tây': {'kcal': 40, 'protein': 1.1, 'fat': 0.1, 'carb': 9.34, 'unitGrams': null}, 'Cà chua': {'kcal': 18, 'protein': 0.88, 'fat': 0.2, 'carb': 3.89, 'unitGrams': null},
+};
+
 Map<String, dynamic> catalogJson() {
   final units = [
     for (final (i, (name, kind, factor)) in [('g', 'mass', 1), ('kg', 'mass', 1000), ('ml', 'volume', 1), ('lít', 'volume', 1000), ('quả', 'count', null), ('củ', 'count', null), ('bó', 'count', null), ('hộp', 'count', null)].indexed)
@@ -227,7 +232,7 @@ Map<String, dynamic> catalogJson() {
       ('Thịt bò thăn', 'thitbo', 2, 1), ('Thịt ba chỉ', 'bachi', 2, 1), ('Sườn non', 'suon', 2, 1), ('Thịt gà ta', 'ga', 2, 2), //
       ('Tôm sú', 'tom', 3, 1), ('Cá lóc', 'caloc', 3, 1), ('Trứng gà', 'trung', 4, 5), ('Sữa tươi không đường', 'sua', 4, 8), ('Hành tây', 'hanhtay', 1, 6), ('Cà chua', 'cachua', 1, 1),
     ].indexed)
-      {'id': i + 1, 'name': name, 'art': art, 'categoryId': category, 'unitId': unit, 'location': 'cool', 'isPrivate': false, 'hidden': name == 'Sườn non', 'inUse': name != 'Cà chua', 'own': null, 'conversions': name == 'Hành tây' ? [{'unitId': 6, 'kind': 'mass', 'factor': 150}] : <Object>[]},
+      {'id': i + 1, 'name': name, 'art': art, 'categoryId': category, 'unitId': unit, 'location': 'cool', 'isPrivate': false, 'hidden': name == 'Sườn non', 'inUse': name != 'Cà chua', 'own': null, 'conversions': name == 'Hành tây' ? [{'unitId': 6, 'kind': 'mass', 'factor': 150}] : <Object>[], 'nutrition': _nutrition[name]},
   ];
   return {'units': units, 'categories': categories, 'foods': foods};
 }
@@ -281,7 +286,7 @@ Map<String, dynamic> leftoverJson(int id, String name, int servings, {String loc
 };
 
 /// Cùng dạng với GET /household/data. Mặc định là nhà mới: tủ trống, chưa có danh sách.
-Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], List<Map<String, dynamic>> leftovers = const [], List<Map<String, dynamic>> suggestions = const [], Map<String, dynamic>? catalog}) => {
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], List<Map<String, dynamic>> leftovers = const [], List<Map<String, dynamic>> suggestions = const [], Map<String, dynamic>? catalog, Eating eating = const (eaters: [], conflicts: [], ai: false)}) => {
   'catalog': catalog ?? catalogJson(),
   'items': items,
   'leftovers': leftovers,
@@ -293,7 +298,16 @@ Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], Li
   'favourites': favourites,
   'suggestions': suggestions,
   'meals': meals,
+  'eating': eating.eaters.isEmpty ? [eaterJson(1, 'Lan'), eaterJson(2, 'Minh'), eaterJson(3, 'Hoa')] : eating.eaters,
+  'conflicts': eating.conflicts,
+  'ai': eating.ai,
 };
+
+/// Ăn uống của cả nhà, công thức có người không ăn được, và máy chủ có bật AI không.
+typedef Eating = ({List<Map<String, dynamic>> eaters, List<Map<String, dynamic>> conflicts, bool ai});
+
+Map<String, dynamic> eaterJson(int id, String name, {List<String> allergies = const [], String? diet, List<int> avoid = const [], String taste = ''}) => {'userId': id, 'name': name, 'allergies': allergies, 'diet': diet, 'avoid': avoid, 'taste': taste};
+Map<String, dynamic> conflictJson(int recipeId, int userId, String kind, Object what) => {'recipeId': recipeId, 'userId': userId, 'kind': kind, 'what': what};
 
 /// Tủ có đủ bốn nhóm.
 List<Map<String, dynamic>> fullFridge() => [

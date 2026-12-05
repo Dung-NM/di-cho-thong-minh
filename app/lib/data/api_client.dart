@@ -43,11 +43,12 @@ class ApiClient {
   void Function()? onSignedOut;
 
   Future<Object?> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
-  Future<Object?> post(String path, [Object? body]) => _send('POST', path, body: body);
+  /// [wait] là chờ lâu hơn thường lệ, cho việc máy chủ phải hỏi AI.
+  Future<Object?> post(String path, [Object? body, Duration? wait]) => _send('POST', path, body: body, wait: wait);
   Future<Object?> put(String path, [Object? body]) => _send('PUT', path, body: body);
   Future<Object?> delete(String path) => _send('DELETE', path);
 
-  Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body}) async {
+  Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body, Duration? wait}) async {
     final sentToken = token;
     final request = http.Request(method, Uri.parse('$baseUrl$path').replace(queryParameters: query));
     if (sentToken != null) request.headers['authorization'] = 'Bearer $sentToken';
@@ -57,7 +58,7 @@ class ApiClient {
     }
     final http.Response response;
     try {
-      response = await _http.send(request).then(http.Response.fromStream).timeout(timeout);
+      response = await _http.send(request).then(http.Response.fromStream).timeout(wait ?? timeout);
     } on TimeoutException {
       throw const ApiException('Máy chủ trả lời quá lâu. Bạn kiểm tra mạng rồi thử lại nhé.', offline: true);
     } on Exception {

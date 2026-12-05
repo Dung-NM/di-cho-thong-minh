@@ -268,6 +268,37 @@ void main() {
     await shot(tester, 'sua_nguyen_lieu');
   });
 
+  testWidgets('ảnh ăn uống và hỏi AI', (tester) async {
+    usePhone(tester);
+    final server = MealServer(items: fullFridge(), library: someLibrary())
+      ..eating = (eaters: [eaterJson(1, 'Lan', allergies: ['egg'], avoid: [9], taste: 'Ăn nhạt, thích món kho'), eaterJson(2, 'Minh', diet: 'no_beef'), eaterJson(3, 'Hoa')], conflicts: [conflictJson(503, 1, 'allergy', 'egg'), conflictJson(2, 2, 'diet', 'no_beef'), conflictJson(2, 1, 'avoid', 9)], ai: true)
+      ..ideas = {'by': 'ai', 'reason': null, 'ideas': [newDishJson(), ideaJson(4, 'Thịt ba chỉ rang nhanh, hợp bữa tối bận rộn.'), ideaJson(1)]};
+    await openApp(tester, server: server);
+    await openTab(tester, 'Gia đình');
+    await shot(tester, 'gia_dinh_an_uong');
+    await tester.tap(find.text('Ăn uống của tôi'));
+    await shot(tester, 'an_uong');
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Bữa ăn');
+    await tester.tap(find.text('Hôm nay nấu gì'));
+    await shot(tester, 'nau_gi');
+    await tester.tap(find.text('Gợi ý món'));
+    await shot(tester, 'goi_y_mon');
+    await tester.tap(find.text('Bò hầm cà chua'));
+    await shot(tester, 'mon_moi');
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Công thức'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thịt bò xào hành tây'));
+    await shot(tester, 'mon_phai_tranh');
+  });
+
   testWidgets('ảnh gợi ý món và thực đơn', (tester) async {
     usePhone(tester);
     final server = MealServer(items: fullFridge(), library: someLibrary(), suggestions: [suggestJson(503, spices: [9], expiring: [7]), suggestJson(2, missing: [1], expiring: [1]), suggestJson(1, missing: [6, 10])])

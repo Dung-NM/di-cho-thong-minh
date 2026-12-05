@@ -152,6 +152,7 @@ class _AddMealPageState extends State<AddMealPage> with FormSubmit {
         checked: on,
         child: ListRow(
           title: r.name,
+          subtitle: on ? _store.warningOf(r.id) : null,
           selected: on,
           leading: Container(
             width: 24,

@@ -17,6 +17,7 @@ import '../store_status.dart';
 import 'add_meal_page.dart';
 import 'cook_page.dart';
 import 'dish_tile.dart';
+import 'ideas_page.dart';
 import 'meal_sheet.dart';
 import 'menu_page.dart';
 import '../outcome.dart';
@@ -84,6 +85,8 @@ class MealsTabState extends State<MealsTab> {
   Future<void> _add(DateTime day) async => _report(await _push<Outcome>(AddMealPage(store: _store, today: widget.today, day: day, servings: _store.usualServings)));
 
   Future<void> _suggest() async => _report(await _push<Outcome>(MenuPage(store: _store, today: widget.today)));
+
+  Future<void> _ideas() async => _report(await _push<Outcome>(IdeasPage(store: _store, today: widget.today)));
 
   Future<void> _openMeal(Meal meal) async {
     final recipe = _store.recipeOf(meal.recipeId)!;
@@ -164,7 +167,10 @@ class MealsTabState extends State<MealsTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ..._notes('kế hoạch'),
-              SecondaryButton('Gợi ý thực đơn', icon: LucideIcons.lightbulb, onPressed: _suggest),
+              ButtonPair(
+                secondary: SecondaryButton('Hôm nay nấu gì', onPressed: _ideas),
+                primary: SecondaryButton('Gợi ý thực đơn', onPressed: _suggest),
+              ),
               const SizedBox(height: 12),
               Panel(
                 children: [
@@ -245,7 +251,11 @@ class MealsTabState extends State<MealsTab> {
         : _shelf == RecipeShelf.fridge
         ? _store.suggestions[r.id]!.why(_store.fridge!.catalog)
         : ['${r.servings} người', '${r.ingredients.length} nguyên liệu', if (r.isShared && _shelf != RecipeShelf.shared) 'có sẵn'].join(' · '),
-    trailing: _store.favourites.contains(r.id) && _shelf != RecipeShelf.favourite ? const Icon(Icons.favorite, size: 18, color: AppColors.danger, semanticLabel: 'Yêu thích') : null,
+    trailing: _store.isRisky(r.id)
+        ? const Icon(LucideIcons.triangleAlert, size: 18, color: AppColors.warning, semanticLabel: 'Có người dị ứng')
+        : _store.favourites.contains(r.id) && _shelf != RecipeShelf.favourite
+        ? const Icon(Icons.favorite, size: 18, color: AppColors.danger, semanticLabel: 'Yêu thích')
+        : null,
     showChevron: true,
     onTap: () => _openRecipe(r.id),
   );

@@ -31,6 +31,17 @@ List<Map<String, dynamic>> homeRecipes() => [
 
 Map<String, dynamic> suggestJson(int recipeId, {List<int> missing = const [], List<int> spices = const [], List<int> expiring = const []}) => {'recipeId': recipeId, 'missing': missing, 'spices': spices, 'expiring': expiring};
 
+Map<String, dynamic> ideaJson(int recipeId, [String why = '']) => {'recipeId': recipeId, 'dish': null, 'why': why};
+
+/// Món AI mới soạn, chưa có trong nhà.
+Map<String, dynamic> newDishJson() => {
+  'recipeId': null, 'why': 'Dùng hết thịt bò sắp hết hạn, vị chua nhẹ như bạn muốn.', //
+  'dish': {
+    'name': 'Bò hầm cà chua', 'kind': 'main', 'servings': 4, 'steps': 'Thái thịt bò miếng vừa ăn, ướp muối 10 phút.\nXào cà chua cho mềm rồi cho thịt vào đảo săn.\nĐổ nước ngập thịt, hầm nhỏ lửa 40 phút.',
+    'ingredients': [{'foodId': 1, 'quantity': 200, 'unitId': 1}, {'foodId': 10, 'quantity': 300, 'unitId': 1}],
+  },
+};
+
 Map<String, dynamic> dishJson(String date, String meal, int recipeId, [List<int> others = const []]) => {'date': date, 'meal': meal, 'recipeId': recipeId, 'others': others};
 
 Map<String, dynamic> needJson(int foodId, int unitId, {required num need, num have = 0, required num buy, num? full, num? stock, num late = 0, List<(num, int)> other = const [], bool check = false}) => {
@@ -66,6 +77,10 @@ class MealServer extends FakeServer {
 
   /// Thực đơn máy chủ sẽ gợi ý; null là mọi bữa đã có món.
   List<Map<String, dynamic>>? menu = const [];
+  Eating eating = (eaters: const [], conflicts: const [], ai: false);
+
+  /// Trả lời cho "Hôm nay nấu gì".
+  Map<String, dynamic> ideas = {'by': 'rules', 'reason': 'off', 'ideas': <Object>[]};
   final favourites = <int>[];
   final Map<String, dynamic> catalog;
   final sent = <Map<String, dynamic>>[];
@@ -82,7 +97,7 @@ class MealServer extends FakeServer {
 
   http.Response _reply([Map<String, dynamic> more = const {}]) {
     final alive = {for (final r in [...recipes, ...library]) r['id']};
-    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog, library: library, favourites: favourites, leftovers: leftovers, suggestions: suggestions), ...more}});
+    return jsonResponse({'data': {...fridgeJson(items: items, lists: lists, recipes: recipes, meals: [for (final m in meals) if (alive.contains(m['recipeId'])) m], catalog: catalog, library: library, favourites: favourites, leftovers: leftovers, suggestions: suggestions, eating: eating), ...more}});
   }
 
   Map<String, dynamic>? _find(List<Map<String, dynamic>> rows, int id) => rows.where((r) => r['id'] == id).firstOrNull;
@@ -96,6 +111,15 @@ class MealServer extends FakeServer {
     if (key.contains('/household/cook') || key.contains('/household/leftovers') || key.contains('/household/fridge')) {
       sent.add({'call': key, ...body});
       return _reply({'cookedId': 900, 'undoId': 901});
+    }
+    if (key == 'PUT /household/eating') {
+      sent.add({'call': key, ...body});
+      eating = (eaters: [eaterJson(1, 'Lan', allergies: (body['allergies'] as List).cast(), diet: body['diet'] as String?, avoid: (body['avoid'] as List).cast(), taste: body['taste'] as String), eaterJson(2, 'Minh')], conflicts: eating.conflicts, ai: eating.ai);
+      return _reply();
+    }
+    if (key == 'POST /household/ideas') {
+      sent.add({'call': key, ...body});
+      return jsonResponse({'data': ideas});
     }
     if (key.startsWith('POST /household/menu')) {
       sent.add({'call': key, ...body});

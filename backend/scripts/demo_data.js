@@ -102,6 +102,9 @@ export async function seedDemo(base) {
     await call('PUT', `/household/fridge/${item.id}`, lan, { ...item, expiresOn: day(left), estimated: false });
   }
 
+  await call('PUT', '/household/eating', lan, { allergies: [], diet: null, avoid: [], taste: 'Ăn nhạt, ít dầu mỡ' });
+  await call('PUT', '/household/eating', minh, { allergies: ['peanut'], diet: null, avoid: [food('Giá đỗ').id], taste: 'Thích món kho' });
+
   // ---------- Đi chợ ----------
   const buyList = async (token, name, from, to, lines) => {
     const { listId } = await call('POST', '/household/lists', lan, { requestId: key(), name, startsOn: day(from), endsOn: day(to) });

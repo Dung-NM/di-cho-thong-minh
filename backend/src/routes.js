@@ -3,8 +3,10 @@ import { fail } from './lib/errors.js';
 import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
 import * as cooking from './services/cooking.js';
+import * as eating from './services/eating.js';
 import * as fridge from './services/fridge.js';
 import * as households from './services/households.js';
+import * as ideas from './services/ideas.js';
 import * as leftovers from './services/leftovers.js';
 import * as meals from './services/meals.js';
 import * as plan from './services/plan.js';
@@ -106,6 +108,13 @@ export function routes() {
     await whole(req, res);
   });
 
+  r.put('/household/eating', async (req, res) => {
+    await eating.saveEating(req.user, req.household, req.body);
+    await whole(req, res);
+  });
+  r.post('/household/ideas', async (req, res) => {
+    send(res, await ideas.ideas(req.household, req.body, await fridge.everything(req.user, req.household)));
+  });
   r.post('/household/menu', async (req, res) => {
     send(res, await suggest.menu(req.household, req.body, await fridge.everything(req.user, req.household)));
   });

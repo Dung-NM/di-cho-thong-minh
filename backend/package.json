@@ -13,9 +13,11 @@
     "dev": "node --watch src/server.js",
     "admin": "node scripts/admin.js",
     "demo": "node scripts/demo.js",
+    "eval": "node eval/run.js",
     "test": "node --test --test-reporter=spec \"test/*.test.js\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.4",
     "compression": "^1.8.2",
     "dotenv": "^18.0.10",

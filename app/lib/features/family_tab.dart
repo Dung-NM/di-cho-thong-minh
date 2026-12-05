@@ -3,6 +3,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api_client.dart';
+import '../data/eating.dart';
 import '../data/home_store.dart';
 import '../data/models.dart';
 import '../data/session.dart';
@@ -16,6 +17,7 @@ import '../ui/tab_page.dart';
 import '../ui/tokens.dart';
 import 'account/sign_out.dart';
 import 'catalog/catalog_page.dart';
+import 'eating/eating_page.dart';
 import 'meals/recipe_admin.dart';
 
 class FamilyTab extends StatelessWidget {
@@ -60,12 +62,19 @@ class FamilyTab extends StatelessWidget {
     if (saved != null && context.mounted) showToast(context, 'Đã đổi thành nhắc trước $saved ngày');
   }
 
+  Future<void> _eating(BuildContext context, Eater me) async {
+    final saved = await Navigator.of(context, rootNavigator: true).push<bool>(MaterialPageRoute(builder: (_) => EatingPage(store: store, me: me)));
+    if (saved == true && context.mounted) showToast(context, 'Đã lưu cách ăn uống của bạn');
+  }
+
+  Eater? _eater(int userId) => store.eaters.where((e) => e.userId == userId).firstOrNull;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([session, muted]),
+    listenable: Listenable.merge([session, store, muted]),
     builder: (context, _) {
       if (session.stage != Stage.ready) return const SizedBox(); // đang chuyển sang màn khác
-      final h = session.household;
+      final h = session.household, me = _eater(session.me.id), catalog = store.fridge?.catalog;
       return TabPage(
         title: 'Gia đình',
         body: RefreshIndicator(
@@ -84,6 +93,7 @@ class FamilyTab extends StatelessWidget {
                       leading: _Avatar(m.name, AppColors.avatars[i % AppColors.avatars.length]),
                       title: m.name,
                       subtitle: m.email,
+                      detail: catalog == null || _eater(m.id)?.summary(catalog) == null ? null : Text(_eater(m.id)!.summary(catalog)!, style: AppText.small.copyWith(color: AppColors.ink)),
                       trailing: m.isOwner
                           ? Text('Chủ hộ', style: AppText.small.copyWith(color: AppColors.onSun, fontWeight: FontWeight.w600))
                           : h.isOwner
@@ -109,6 +119,8 @@ class FamilyTab extends StatelessWidget {
               const SizedBox(height: 8),
               Panel(
                 children: [
+                  if (me != null)
+                    ListRow(leading: const _RowIcon(LucideIcons.utensils), title: 'Ăn uống của tôi', subtitle: 'Dị ứng, món không ăn, ý thích', showChevron: true, onTap: () => _eating(context, me)),
                   ListRow(
                     leading: const _RowIcon(LucideIcons.bell),
                     title: 'Nhắc hết hạn',

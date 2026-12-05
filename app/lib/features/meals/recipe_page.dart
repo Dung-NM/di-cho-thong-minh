@@ -2,9 +2,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api_client.dart';
-import '../../data/cooking.dart';
 import '../../data/dates.dart';
-import '../../data/fridge.dart';
 import '../../data/home_store.dart';
 import '../../data/meals.dart';
 import '../../data/suggest.dart';
@@ -18,12 +16,12 @@ import '../../ui/panels.dart';
 import '../../ui/states.dart';
 import '../../ui/tab_page.dart';
 import '../../ui/tokens.dart';
-import '../food/food_tile.dart';
 import '../shopping/choose_list_sheet.dart';
 import 'add_meal_page.dart';
 import 'cook_page.dart';
 import '../outcome.dart';
 import 'recipe_edit_page.dart';
+import 'recipe_view.dart';
 
 /// Xem một công thức, lượng nguyên liệu tính theo số người (FR-10). Trả về [Outcome] khi đã xóa hoặc đã xếp vào kế hoạch.
 class RecipePage extends StatefulWidget {
@@ -154,14 +152,6 @@ class _RecipePageState extends State<RecipePage> {
     if (name != null) _toast('Đã thêm ${lines.length} món vào $name');
   }
 
-  /// "Nhà còn 200 g, thiếu 300 g".
-  Widget _stock(Ingredient i, Recipe recipe, int people, Fridge fridge) {
-    final short = shortageOf(i, recipe, people, fridge, widget.today), have = fridge.stockText(fridge.catalog.foodOf(i.foodId), widget.today);
-    if (have == null) return Text('Nhà không có', style: AppText.small);
-    if (short == 0) return Text(have, style: AppText.small);
-    return Text('$have, thiếu ${formatNumber(tidyAmount(short))} ${fridge.catalog.unitOf(i.unitId).name}', style: AppText.small.copyWith(color: AppColors.warning));
-  }
-
   Widget _actions(Recipe recipe) {
     final on = _store.favourites.contains(recipe.id);
     return Row(
@@ -204,7 +194,7 @@ class _RecipePageState extends State<RecipePage> {
           ),
         );
       }
-      final people = _servings ?? recipe.servings, steps = recipe.stepList, fridge = _store.fridge!, missing = shortages(recipe, people, fridge, widget.today);
+      final people = _servings ?? recipe.servings, fridge = _store.fridge!, missing = shortages(recipe, people, fridge, widget.today);
       return ActionPage(
         messenger: _messenger,
         header: PageHeader(recipe.name, trailing: _actions(recipe)),
@@ -218,50 +208,20 @@ class _RecipePageState extends State<RecipePage> {
           children: [
             PeopleLine(label: 'Nấu cho', value: people, onChanged: (n) => setState(() => _servings = n)),
             if (_about(recipe) case final about?) ...[const SizedBox(height: 6), Text(about, style: AppText.small)],
+            if (_store.warningOf(recipe.id) case final warning?) ...[const SizedBox(height: 12), NoteBox(icon: LucideIcons.triangleAlert, text: warning)],
             const SizedBox(height: 16),
-            Semantics(header: true, child: Text('Nguyên liệu', style: AppText.section)),
-            const SizedBox(height: 8),
-            Panel(
-              children: [
-                for (final i in recipe.ingredients)
-                  if (fridge.catalog.foodOf(i.foodId) case final food)
-                    MergeSemantics(
-                      child: ListRow(
-                        leading: CatalogTile(fridge.catalog, food),
-                        title: food.name,
-                        detail: _stock(i, recipe, people, fridge),
-                        trailing: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 130),
-                          child: Text(recipe.amountText(i, people, fridge), textAlign: TextAlign.end, style: AppText.rowTitle),
-                        ),
-                      ),
+            RecipeView(
+              recipe: recipe,
+              people: people,
+              fridge: fridge,
+              today: widget.today,
+              afterIngredients: missing.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: SecondaryButton('Thêm ${missing.length} món thiếu vào danh sách mua', icon: LucideIcons.shoppingBasket, onPressed: _busy ? null : () => _buy(recipe, missing)),
                     ),
-              ],
             ),
-            if (missing.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              SecondaryButton('Thêm ${missing.length} món thiếu vào danh sách mua', icon: LucideIcons.shoppingBasket, onPressed: _busy ? null : () => _buy(recipe, missing)),
-            ],
-            const SizedBox(height: 20),
-            Semantics(header: true, child: Text('Cách nấu', style: AppText.section)),
-            const SizedBox(height: 10),
-            if (steps.isEmpty) Text('Chưa ghi cách nấu.', style: AppText.body.copyWith(color: AppColors.muted)),
-            for (final (i, step) in steps.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: MergeSemantics(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: MediaQuery.textScalerOf(context).scale(steps.length > 9 ? 24 : 16) + 8,
-                        child: Text('${i + 1}', style: AppText.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.green)),
-                      ),
-                      Expanded(child: Text(step, style: AppText.body)),
-                    ],
-                  ),
-                ),
-              ),
           ],
         ),
       );

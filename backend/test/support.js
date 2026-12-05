@@ -1,11 +1,13 @@
 import { closeDb, openDb } from '../src/db/index.js';
 import { createApp } from '../src/app.js';
+import { config } from '../src/config.js';
 import { mailer } from '../src/lib/mailer.js';
 import { resetLimits } from '../src/services/accounts.js';
 
 /** Máy chủ thật với cơ sở dữ liệu trong bộ nhớ; thư gửi đi được giữ lại trong `mails`. */
 export async function startServer() {
   await openDb({ databaseUrl: '', dataDir: 'memory://' });
+  config.ai.on = false; // máy đang có khóa thật thì kiểm thử cũng không được gọi AI
   const mails = [];
   mailer.send = async (m) => void mails.push(m);
   const server = createApp().listen(0, '127.0.0.1');

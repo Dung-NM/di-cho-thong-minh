@@ -4,6 +4,8 @@ import { fail } from '../lib/errors.js';
 import { readDate, readInt, readKey } from '../lib/input.js';
 import { addDays, today } from '../rules/expiry.js';
 import { buildMenu, rankRecipes } from '../rules/suggest.js';
+import { conflictsOf } from '../rules/diets.js';
+import { eatersOf, groupedFoods, readEaters } from './eating.js';
 import { MEALS, addDish } from './meals.js';
 import { once } from './once.js';
 
@@ -24,10 +26,13 @@ export function kitchenOf({ units, categories, foods }) {
 /** Số người của lần xếp bữa gần nhất. */
 export const usualServings = (meals) => (meals.length ? meals.reduce((a, b) => (a.id > b.id ? a : b)).servings : USUAL_SERVINGS);
 
-/** Gợi ý theo dữ liệu vừa gửi cho app, để app luôn thấy gợi ý khớp với tủ. */
-export const suggestions = (household, { catalog, items, recipes, library, meals }) =>
+/** Công thức nhà này nấu được. */
+export const cookable = ({ recipes, library }) => [...recipes, ...library.filter((r) => !r.hidden)];
+
+/** Gợi ý theo dữ liệu vừa gửi cho app, để app luôn thấy gợi ý khớp với tủ. Món có người dị ứng thì không gợi ý. */
+export const suggestions = (household, { catalog, items, recipes, library, meals, conflicts }) =>
   rankRecipes({
-    recipes: [...recipes, ...library.filter((r) => !r.hidden)],
+    recipes: cookable({ recipes, library }).filter((r) => !conflicts.some((c) => c.recipeId === r.id && c.kind === 'allergy')),
     stock: items,
     kitchen: kitchenOf(catalog),
     servings: usualServings(meals),
@@ -52,7 +57,8 @@ function readMenu(body) {
 /** Những bữa còn trống trong khoảng ngày, và những gì luật cần để xếp. */
 export async function menuInput(household, body, view) {
   const want = readMenu(body), endsOn = addDays(want.startsOn, want.days - 1);
-  const recipes = [...view.recipes, ...view.library.filter((r) => !r.hidden)], byId = new Map([...view.recipes, ...view.library].map((r) => [r.id, r]));
+  const eaters = readEaters(body, await eatersOf(household)), foods = groupedFoods(view.catalog);
+  const recipes = cookable(view).filter((r) => !conflictsOf(r, eaters, foods).length), byId = new Map([...view.recipes, ...view.library].map((r) => [r.id, r]));
   const taken = new Set(view.meals.map((m) => `${m.date}|${m.meal}`));
   const slots = [];
   for (let i = 0; i < want.days; i++) for (const meal of want.meals) if (!taken.has(`${addDays(want.startsOn, i)}|${meal}`)) slots.push({ date: addDays(want.startsOn, i), meal });

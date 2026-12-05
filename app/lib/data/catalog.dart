@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'api_client.dart';
 import 'models.dart';
+import 'nutrition.dart';
 import 'text.dart';
 
 /// Nơi cất đồ. [name] là giá trị máy chủ dùng.
@@ -122,6 +123,7 @@ class Food extends CatalogEntry {
       place = Place.values.byName(j['location'] as String),
       isPrivate = j['isPrivate'] as bool,
       own = j['own'] == null ? null : ShelfLife.fromJson(j['own'] as Json),
+      nutrition = j['nutrition'] == null ? null : Nutrition.fromJson(j['nutrition'] as Json),
       conversions = {
         for (final c in (j['conversions'] as List).cast<Json>())
           c['unitId'] as int: (kind: UnitKind.values.byName(c['kind'] as String), factor: (c['factor'] as num).toDouble()),
@@ -139,6 +141,9 @@ class Food extends CatalogEntry {
 
   /// Số ngày bảo quản riêng, null là theo loại.
   final ShelfLife? own;
+
+  /// Null là chưa có số liệu, ví dụ món riêng của nhà.
+  final Nutrition? nutrition;
 
   /// Theo mã đơn vị.
   final Map<int, Conversion> conversions;
@@ -162,6 +167,9 @@ class Catalog {
 
   /// Số ngày bảo quản đang áp dụng cho món: đặt riêng, không thì theo loại.
   ShelfLife shelfLifeOf(Food f) => f.own ?? categoryOf(f.categoryId).shelfLife;
+
+  /// Món không cần theo dõi hạn thì coi là gia vị, nhà nào cũng sẵn (BR-10).
+  bool isSpice(Food f) => !shelfLifeOf(f).needsExpiry;
 
   Food foodOf(int id) => foods.firstWhere((f) => f.id == id);
 

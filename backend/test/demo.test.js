@@ -34,6 +34,7 @@ test('dữ liệu mẫu: hai người chung nhà, có đồ sắp hết hạn, d
   assert.deepEqual(lan.home.leftovers.map((l) => [l.name, l.servings]), [['Canh bí đỏ nấu tôm', 2]]);
   assert.ok(lan.home.meals.some((m) => m.date === today()));
   assert.ok(lan.home.recipes.every((r) => r.steps && r.kind && r.ingredients.length));
+  assert.ok(lan.home.conflicts.some((c) => c.kind === 'allergy') && lan.home.eating.every((e) => e.taste));
   assert.deepEqual([lan.home.favourites.length, minh.home.favourites.length], [2, 0]);
   assert.equal(Math.max(...lan.home.library.map((r) => r.homes)), 2, 'có món phổ biến để xem');
 });

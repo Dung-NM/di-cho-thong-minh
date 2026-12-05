@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 import 'catalog.dart';
 import 'dates.dart';
+import 'eating.dart';
 import 'fridge.dart';
 import 'local_store.dart';
 import 'meals.dart';
@@ -51,6 +52,17 @@ class HomeStore extends ChangeNotifier {
 
   /// Món nấu được từ tủ, hợp nhất đứng trước, theo mã công thức.
   Map<int, Suggestion> suggestions = const {};
+
+  /// Ăn uống của từng người trong nhà, và những công thức có người không ăn được.
+  List<Eater> eaters = const [];
+  Map<int, List<Clash>> _clashes = const {};
+
+  /// Máy chủ đã bật gợi ý bằng AI chưa.
+  bool hasAi = false;
+
+  /// "Minh dị ứng tôm, cua, mực." Null là cả nhà ăn được món này.
+  String? warningOf(int recipeId) => clashText(_clashes[recipeId] ?? const [], eaters, fridge!.catalog);
+  bool isRisky(int recipeId) => (_clashes[recipeId] ?? const []).any((c) => c.isAllergy);
 
   /// Kế hoạch bữa ăn, xếp theo ngày rồi tới bữa. Công thức của mỗi bữa luôn có trong [recipes] hoặc [library].
   List<Meal> meals = const [];
@@ -148,6 +160,12 @@ class HomeStore extends ChangeNotifier {
     dishes = [...recipes, for (final r in library) if (!r.hidden) r]..sort((a, b) => plain(a.name).compareTo(plain(b.name)));
     favourites = {...(j['favourites'] as List? ?? const []).cast<int>()};
     suggestions = {for (final s in (j['suggestions'] as List? ?? const []).cast<Json>()) s['recipeId'] as int: Suggestion.fromJson(s)};
+    eaters = [for (final e in (j['eating'] as List? ?? const []).cast<Json>()) Eater.fromJson(e)];
+    _clashes = {};
+    for (final c in (j['conflicts'] as List? ?? const []).cast<Json>()) {
+      (_clashes[c['recipeId'] as int] ??= []).add(Clash.fromJson(c));
+    }
+    hasAi = j['ai'] as bool? ?? false;
     meals = [for (final m in (j['meals'] as List? ?? const []).cast<Json>()) Meal.fromJson(m)]
       ..sort((a, b) => [a.day.compareTo(b.day), a.time.index - b.time.index, a.id - b.id].firstWhere((n) => n != 0, orElse: () => 0));
     _online();
@@ -318,10 +336,19 @@ class HomeStore extends ChangeNotifier {
   Future<void> removeMeal(int id) => _change(() => _api.delete('/household/meals/$id'));
 
   /// Thực đơn gợi ý cho các bữa còn trống, chưa lưu gì. Null là mọi bữa đã có món.
-  Future<List<MenuDish>?> suggestMenu({required DateTime from, required int days, required Set<MealTime> times, required int dishes, required int servings}) async {
+  Future<List<MenuDish>?> suggestMenu({required DateTime from, required int days, required Set<MealTime> times, required int dishes, required int servings, Set<int>? eaters}) async {
     if (_marks.isNotEmpty) await _flush();
-    final data = (await _api.post('/household/menu', {'startsOn': formatDay(from), 'days': days, 'meals': [for (final t in times) t.name], 'dishes': dishes, 'servings': servings}))! as Json;
+    final data = (await _api.post('/household/menu', {'eaters': ?eaters?.toList(), 'startsOn': formatDay(from), 'days': days, 'meals': [for (final t in times) t.name], 'dishes': dishes, 'servings': servings}))! as Json;
     return data['full'] as bool ? null : [for (final d in (data['dishes'] as List).cast<Json>()) MenuDish.fromJson(d)];
+  }
+
+  Future<void> saveEating(EatingDraft draft) => _change(() => _api.put('/household/eating', draft.toJson()));
+
+  /// Hỏi "hôm nay nấu gì". AI có thể nghĩ khá lâu nên chờ lâu hơn các việc khác.
+  Future<Ideas> askIdeas({required String wish, required int servings, Set<int>? eaters}) async {
+    if (_marks.isNotEmpty) await _flush();
+    final data = (await _api.post('/household/ideas', {'wish': wish, 'servings': servings, 'eaters': ?eaters?.toList()}, const Duration(seconds: 170)))! as Json;
+    return (byAi: data['by'] == 'ai', reason: data['reason'] as String?, list: [for (final i in (data['ideas'] as List).cast<Json>()) Idea.fromJson(i)]);
   }
 
   /// Trả về số món đã xếp; món có sẵn trong đúng bữa đó thì máy chủ bỏ qua.
