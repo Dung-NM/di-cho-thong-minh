@@ -14,6 +14,7 @@ import 'models.dart';
 import 'plan_needs.dart';
 import 'request_id.dart';
 import 'shopping.dart';
+import 'stats.dart';
 import 'suggest.dart';
 import 'text.dart';
 
@@ -343,6 +344,12 @@ class HomeStore extends ChangeNotifier {
   }
 
   Future<void> saveEating(EatingDraft draft) => _change(() => _api.put('/household/eating', draft.toJson()));
+
+  /// Món vừa đánh dấu mua mà chưa gửi thì gửi trước cho đủ số.
+  Future<Stats> stats(StatsBy by) async {
+    if (_marks.isNotEmpty) await _flush();
+    return Stats.fromJson((await _api.get('/household/stats', query: {'by': by.name}))! as Json, by);
+  }
 
   /// Hỏi "hôm nay nấu gì". AI có thể nghĩ khá lâu nên chờ lâu hơn các việc khác.
   Future<Ideas> askIdeas({required String wish, required int servings, Set<int>? eaters}) async {

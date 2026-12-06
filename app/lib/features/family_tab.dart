@@ -19,6 +19,7 @@ import 'account/sign_out.dart';
 import 'catalog/catalog_page.dart';
 import 'eating/eating_page.dart';
 import 'meals/recipe_admin.dart';
+import 'stats/stats_page.dart';
 
 class FamilyTab extends StatelessWidget {
   const FamilyTab({super.key, required this.session, required this.store, required this.muted, required this.onUnmute});
@@ -112,6 +113,18 @@ class FamilyTab extends StatelessWidget {
                       subtitle: 'Đang chờ chấp nhận',
                       trailing: h.isOwner ? LinkButton('Hủy', onPressed: () => _try(context, () => session.cancelInvite(p), 'Đã hủy lời mời')) : null,
                     ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Panel(
+                children: [
+                  ListRow(
+                    leading: const _RowIcon(LucideIcons.chartColumn),
+                    title: 'Thống kê',
+                    subtitle: 'Chi tiêu, món hay dùng, đồ bỏ đi',
+                    showChevron: true,
+                    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => StatsPage(store: store))),
+                  ),
                 ],
               ),
               const SizedBox(height: 20),

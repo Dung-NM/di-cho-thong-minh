@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'meal_server.dart';
 import 'shop_server.dart';
+import 'stats_test.dart' show statsJson;
 import 'support.dart';
 import 'ui_kit_test.dart' show gallery;
 
@@ -266,6 +267,16 @@ void main() {
     await shot(tester, 'sua_cong_thuc');
     await tester.tap(find.text('Hành tây'));
     await shot(tester, 'sua_nguyen_lieu');
+  });
+
+  testWidgets('ảnh thống kê', (tester) async {
+    usePhone(tester, height: 1900);
+    await openApp(tester, server: FakeServer()..on['GET /household/stats'] = (_) => jsonResponse({'data': statsJson()}));
+    await openTab(tester, 'Gia đình');
+    await tester.tap(find.text('Thống kê'));
+    await shot(tester, 'thong_ke');
+    await tester.tap(find.bySemanticsLabel(RegExp('^Tháng 11, chi')));
+    await shot(tester, 'thong_ke_thang_truoc');
   });
 
   testWidgets('ảnh ăn uống và hỏi AI', (tester) async {

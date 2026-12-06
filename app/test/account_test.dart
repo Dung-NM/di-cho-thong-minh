@@ -282,8 +282,7 @@ void main() {
     final store = MemoryTokenStore('the');
     await openApp(tester, store: store);
     await openTab(tester, 'Gia đình');
-    await tester.tap(find.text('Đăng xuất'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Đăng xuất'));
     await tester.tap(find.widgetWithText(PrimaryButton, 'Đăng xuất'));
     await tester.pumpAndSettle();
     expect(find.text('Quên mật khẩu?'), findsOneWidget);

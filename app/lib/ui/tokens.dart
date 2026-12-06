@@ -33,6 +33,10 @@ abstract final class AppColors {
   static const onGood = Color(0xFF0F4D2E);
   static const toastAction = Color(0xFFA9E0BE);
 
+  /// Hai màu của biểu đồ đồ bỏ đi, đã thử cho người mù màu và đủ đậm trên nền trắng.
+  static const chartExpired = warning;
+  static const chartOther = Color(0xFFD07D1C);
+
   /// Nền chữ cái đầu tên của từng thành viên.
   static const avatars = [sunSoft, Color(0xFFDBE9F6), Color(0xFFFDE4CD), Color(0xFFEAE2F4)];
 

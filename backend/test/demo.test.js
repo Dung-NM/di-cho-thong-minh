@@ -22,7 +22,7 @@ test('dữ liệu mẫu: hai người chung nhà, có đồ sắp hết hạn, d
   for (const { email } of ACCOUNTS) {
     const { data } = await s.call('POST', '/auth/login', { body: { email, password: PASSWORD } });
     const me = (await s.call('GET', '/me', { token: data.token })).data;
-    views.push({ me, home: (await s.call('GET', '/household/data', { token: data.token })).data });
+    views.push({ me, home: (await s.call('GET', '/household/data', { token: data.token })).data, stats: (await s.call('GET', '/household/stats?by=month', { token: data.token })).data });
   }
   const [lan, minh] = views;
   assert.equal(lan.me.me.isAdmin, true);
@@ -30,11 +30,15 @@ test('dữ liệu mẫu: hai người chung nhà, có đồ sắp hết hạn, d
   assert.equal(lan.me.household.members.length, 2);
   assert.deepEqual(minh.home.items, lan.home.items);
   assert.ok(lan.home.items.some((i) => i.expiresOn === today()));
-  assert.deepEqual(lan.home.lists.map((l) => l.status).sort(), ['done', 'draft', 'shopping']);
+  assert.deepEqual([...new Set(lan.home.lists.map((l) => l.status))].sort(), ['done', 'draft', 'shopping']);
   assert.deepEqual(lan.home.leftovers.map((l) => [l.name, l.servings]), [['Canh bí đỏ nấu tôm', 2]]);
   assert.ok(lan.home.meals.some((m) => m.date === today()));
   assert.ok(lan.home.recipes.every((r) => r.steps && r.kind && r.ingredients.length));
   assert.ok(lan.home.conflicts.some((c) => c.kind === 'allergy') && lan.home.eating.every((e) => e.taste));
+  const { periods, catalog } = lan.stats;
+  assert.ok(periods.every((p) => p.spent > 100_000 && p.used.length), 'thống kê tháng nào cũng có số liệu');
+  const kg = catalog.units.find((u) => u.name === 'kg').id;
+  for (const p of periods) for (const b of p.bought) for (const a of b.amounts) assert.ok(a.unitId !== kg || a.quantity <= 30, `${a.quantity} kg`);
   assert.deepEqual([lan.home.favourites.length, minh.home.favourites.length], [2, 0]);
   assert.equal(Math.max(...lan.home.library.map((r) => r.homes)), 2, 'có món phổ biến để xem');
 });

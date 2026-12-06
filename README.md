@@ -64,6 +64,11 @@ phải tránh, hay có cách nấu nhắc tới thứ không nằm trong nguyên
 
 Dinh dưỡng mỗi người là số ước tính từ USDA FoodData Central, bộ SR Legacy (4/2018). Mã tra cứu của từng món nằm trong `backend/src/db/migrations/010_nutrition.sql`.
 
+## Thống kê
+
+Tab Gia đình, dòng Thống kê: năm tuần hoặc năm tháng gần nhất. Tiền lấy từ giá ghi lúc đánh dấu đã mua, món không ghi giá thì đếm riêng chứ không coi là
+0 đồng. Món đã dùng, đã bỏ lấy từ lịch sử tủ lạnh; bỏ sau ngày hết hạn thì tính là quá hạn. Tuần bắt đầu từ thứ hai, ngày tính theo giờ Việt Nam.
+
 ## Quản trị viên
 
 Quản trị viên sửa danh mục chung ở tab Gia đình, mục Danh mục thực phẩm. Cấp quyền theo email đã đăng ký;

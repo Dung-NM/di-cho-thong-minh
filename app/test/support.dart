@@ -53,6 +53,9 @@ class FakeServer {
   final on = <String, FutureOr<http.Response> Function(Map<String, dynamic> body)>{};
   final calls = <String>[];
 
+  /// Phần sau dấu hỏi của lần gọi gần nhất.
+  Map<String, String> query = const {};
+
   /// Trả lời cho những đường dẫn không có trong [on]; null là dùng câu trả lời mặc định.
   http.Response? Function(String key, Map<String, dynamic> body)? fallback;
 
@@ -60,6 +63,7 @@ class FakeServer {
     client: MockClient((r) async {
       final key = '${r.method} ${r.url.path}';
       calls.add(key);
+      query = r.url.queryParameters;
       await hold?.future;
       if (offline) throw const SocketException('tắt');
       final handler = on[key];

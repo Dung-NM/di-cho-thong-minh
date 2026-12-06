@@ -12,6 +12,7 @@ import * as meals from './services/meals.js';
 import * as plan from './services/plan.js';
 import * as reminders from './services/reminders.js';
 import * as shopping from './services/shopping.js';
+import * as stats from './services/stats.js';
 import * as suggest from './services/suggest.js';
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
@@ -91,6 +92,7 @@ export function routes() {
   // Mỗi thay đổi trả về mọi dữ liệu của nhà để app luôn khớp với máy chủ.
   const whole = async (req, res, more, status) => send(res, { ...(await fridge.everything(req.user, req.household)), ...more }, status);
   r.get('/household/data', (req, res) => whole(req, res));
+  r.get('/household/stats', async (req, res) => send(res, await stats.stats(req.household, req.query)));
   r.post('/household/fridge', async (req, res) => {
     await fridge.store(req.user, req.household, req.body);
     await whole(req, res, {}, 201);

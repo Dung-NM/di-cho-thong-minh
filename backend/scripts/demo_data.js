@@ -1,6 +1,6 @@
 // Dữ liệu mẫu để demo: một gia đình hai người, ngày tháng tính theo hôm nay.
 // Đi qua đúng các đường dẫn app dùng, nên dữ liệu mẫu luôn hợp lệ như người dùng tự nhập.
-import { query } from '../src/db/index.js';
+import { one, query } from '../src/db/index.js';
 import { mailer } from '../src/lib/mailer.js';
 import { addDays, today } from '../src/rules/expiry.js';
 
@@ -126,6 +126,8 @@ export async function seedDemo(base) {
   const { listId: draft } = await call('POST', '/household/lists', lan, { requestId: key(), name: 'Đồ khô tháng sau', startsOn: day(7), endsOn: day(13) });
   await call('POST', `/household/lists/${draft}/items`, lan, { requestId: key(), items: [['Gạo ST25', 10], ['Mì trứng', 5], ['Dầu ăn', 2]].map(line) });
 
+  await pastMonths(await one('SELECT id FROM households WHERE name = $1', ['Nhà Lan']), food);
+
   // ---------- Bữa ăn ----------
   for (const [name, kind, servings, ingredients, steps, meals] of RECIPES) {
     const { recipeId } = await call('POST', '/household/recipes', lan, {
@@ -150,6 +152,50 @@ export async function seedDemo(base) {
   for (const dish of FAVOURITES) {
     await call('PUT', `/household/recipes/${([...mine.recipes, ...mine.library].find((r) => r.name === dish) ?? fail(dish)).id}/favourite`, lan, { favourite: true });
   }
+}
+
+/**
+ * Mua, dùng, bỏ của mấy tháng trước để trang Thống kê có số liệu. App không cho ghi lùi ngày nên phần này ghi thẳng vào bảng.
+ * Mỗi tuần: [món, số lượng, giá, số lần dùng, bỏ đi: 'expired' là quá hạn, 'other' là lý do khác].
+ */
+const WEEKS = [
+  [['Thịt ba chỉ', 500, 85_000, 2], ['Rau muống', 2, 24_000, 1, 'expired'], ['Trứng gà', 10, 38_000, 3], ['Cà chua', 500, 18_000, 2], ['Chuối', 1, 30_000, 1, 'other']],
+  [['Thịt gà ta', 1.2, 168_000, 2], ['Bắp cải', 800, 20_000, 1], ['Sữa tươi không đường', 4, 36_000, 3], ['Cam sành', 1, 45_000, 2]],
+  [['Tôm sú', 500, 155_000, 1], ['Đậu phụ', 4, 16_000, 1, 'expired'], ['Cải thảo', 700, 21_000, 2], ['Trứng gà', 10, 38_000, 2], ['Cà rốt', 4, 16_000, 2]],
+  [['Thịt bò thăn', 400, 128_000, 2], ['Rau mồng tơi', 2, 16_000, 1, 'expired'], ['Khoai tây', 1000, 28_000, 2], ['Táo', 1, 65_000, 2], ['Gạo ST25', 5, 190_000, 4]],
+  [['Cá thu', 600, 132_000, 1], ['Dưa chuột', 4, 16_000, 2], ['Cà chua', 700, 24_000, 3], ['Thịt heo xay', 400, 56_000, 2, 'other']],
+];
+
+async function pastMonths(household, food) {
+  const lists = new Map(); // mỗi tháng một danh sách
+  const listOf = async (month) => {
+    if (!lists.has(month)) {
+      const { id } = await one(
+        `INSERT INTO shopping_lists (household_id, name, starts_on, ends_on, status, created_at, closed_at)
+         VALUES ($1, $2, $3::date, ($3::date + INTERVAL '1 month - 1 day')::date, 'done', $3::date, $3::date + INTERVAL '1 month') RETURNING id`,
+        [household.id, `Đi chợ tháng ${Number(month.slice(5))}`, `${month}-01`]);
+      lists.set(month, id);
+    }
+    return lists.get(month);
+  };
+  const at = (back, hour) => `${addDays(today(), -back)} ${String(hour).padStart(2, '0')}:00+07`;
+  for (let week = 1; week <= 25; week++) {
+    const back = 7 * week + 1, listId = await listOf(addDays(today(), -back).slice(0, 7));
+    for (const [i, [name, quantity, price, uses, waste]] of WEEKS[(week * 3) % WEEKS.length].entries()) {
+      if ((week + i) % 6 === 5) continue; // tuần nào cũng giống hệt nhau thì trông không thật
+      const f = food(name), step = quantity < 2 ? 0.1 : 1, part = Math.max(step, Math.floor(quantity / (uses + 1) / step) * step);
+      await query('INSERT INTO shopping_items (list_id, food_id, quantity, unit_id, bought_quantity, price, bought_at, bought_key) VALUES ($1, $2, $3, $4, $3, $5, $6, $7)', [
+        listId, f.id, quantity, f.unitId, Math.round((price * (100 + ((week * 7) % 9) - 4)) / 100_000) * 1000, at(back, 8), `lich-su-${week}-${i}`]);
+      const out = (reason, expired, day) => query('INSERT INTO stock_history (household_id, food_id, quantity, unit_id, reason, expired, happened_at) VALUES ($1, $2, $3, $4, $5, $6, $7)', [household.id, f.id, part, f.unitId, reason, expired, at(day, 18)]);
+      for (let use = 0; use < uses; use++) await out('used', false, back - (use % 6));
+      if (waste && week % 2 === 0) await out('discarded', waste === 'expired', back - 6);
+    }
+  }
+  for (const [back, name, quantity] of [[1, 'Trứng gà', 3], [1, 'Cà chua', 150], [2, 'Rau muống', 1], [2, 'Thịt ba chỉ', 250], [3, 'Khoai tây', 300]]) {
+    const f = food(name);
+    await query("INSERT INTO stock_history (household_id, food_id, quantity, unit_id, reason, happened_at) VALUES ($1, $2, $3, $4, 'used', $5)", [household.id, f.id, quantity, f.unitId, at(back, 18)]);
+  }
+  await query("INSERT INTO leftover_history (household_id, name, servings, reason, expired, happened_at) VALUES ($1, 'Canh cải ngọt', 2, 'discarded', TRUE, $2)", [household.id, at(4, 19)]);
 }
 
 const fail = (name) => {

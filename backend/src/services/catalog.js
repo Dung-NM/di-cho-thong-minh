@@ -49,6 +49,15 @@ export async function forHousehold(household) {
   };
 }
 
+/** Các món đã từng mua, dùng hay bỏ, kể cả món nay đã ẩn. */
+export async function forStats(foodIds) {
+  return {
+    units: await query(`${UNITS} FROM units u ORDER BY u.id`),
+    categories: await query(`${CATEGORIES} FROM categories c ORDER BY c.id`),
+    foods: await query(`${FOODS} FROM foods f WHERE f.id = ANY($1::bigint[]) ORDER BY f.id`, [foodIds]),
+  };
+}
+
 // ---------- Phần chung của ba bảng ----------
 
 /** Ẩn, hiện, xóa giống nhau ở cả ba bảng; `scope` chặn đụng vào dòng không thuộc danh mục chung. */
