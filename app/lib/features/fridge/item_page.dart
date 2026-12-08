@@ -131,6 +131,10 @@ class _ItemPageState extends State<ItemPage> with FormSubmit {
             ),
           ],
         ),
+        if (_catalog.storageAdvice(_food) case final advice?) ...[
+          const SizedBox(height: 12),
+          NoteBox(icon: LucideIcons.lightbulb, tone: NoteTone.info, text: advice),
+        ],
         const SizedBox(height: 16),
         SecondaryButton('Lấy ra khỏi tủ', icon: LucideIcons.package, onPressed: busy ? null : _takeOut),
       ],

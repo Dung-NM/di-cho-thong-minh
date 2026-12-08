@@ -99,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent.single, {
       'call': 'PUT /admin/foods/9', 'name': 'Hành tây', 'categoryId': 1, 'unitId': 6, 'conversion': {'kind': 'mass', 'factor': 160.0}, //
-      'own': {'needsExpiry': true, 'days': {'cool': 3, 'freezer': 300, 'pantry': null}},
+      'own': {'needsExpiry': true, 'days': {'cool': 3, 'freezer': 300, 'pantry': null}}, 'tip': '',
     });
     expect(find.text('Đã lưu Hành tây'), findsOneWidget);
   });

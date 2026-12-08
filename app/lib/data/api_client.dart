@@ -42,8 +42,8 @@ class ApiClient {
   /// Gọi khi máy chủ nói phiên hiện tại không còn hiệu lực.
   void Function()? onSignedOut;
 
-  Future<Object?> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
-  /// [wait] là chờ lâu hơn thường lệ, cho việc máy chủ phải hỏi AI.
+  /// [wait] là chờ lâu hơn thường lệ, khi máy chủ phải hỏi AI hoặc giữ câu hỏi lại tới lúc có thay đổi.
+  Future<Object?> get(String path, {Map<String, String>? query, Duration? wait}) => _send('GET', path, query: query, wait: wait);
   Future<Object?> post(String path, [Object? body, Duration? wait]) => _send('POST', path, body: body, wait: wait);
   Future<Object?> put(String path, [Object? body]) => _send('PUT', path, body: body);
   Future<Object?> delete(String path) => _send('DELETE', path);

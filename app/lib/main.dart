@@ -17,6 +17,7 @@ void main() {
     DiChoApp(
       session: Session(ApiClient(), SecureTokenStore(), deviceStore()),
       reminders: kIsWeb ? const NoReminders() : PhoneReminders(), // trang web đã đóng thì không báo được
+      live: true,
     ),
   );
 }

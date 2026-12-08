@@ -8,9 +8,9 @@ import '../../ui/form.dart';
 import '../../ui/inputs.dart';
 import '../../ui/tokens.dart';
 
-enum ListMenuChoice { renamed, delete, cancel }
+enum ListMenuChoice { renamed, assign, delete, cancel }
 
-/// Đổi tên, xóa hoặc hủy danh sách.
+/// Đổi tên, chia việc mua, xóa hoặc hủy danh sách.
 class ListMenuSheet extends StatefulWidget {
   const ListMenuSheet({super.key, required this.store, required this.list});
 
@@ -54,6 +54,11 @@ class _ListMenuSheetState extends State<ListMenuSheet> with FormSubmit {
       const SizedBox(height: 16),
       PrimaryButton('Lưu tên', busy: busy, onPressed: _rename),
       const SizedBox(height: 8),
+      // Chỉ chủ hộ giao được, và nhà phải có từ hai người.
+      if (widget.store.isOwner && widget.store.eaters.length > 1 && widget.list.items.any((i) => i.bought == null)) ...[
+        SecondaryButton('Chia việc mua', icon: LucideIcons.users, onPressed: busy ? null : () => _close(ListMenuChoice.assign)),
+        const SizedBox(height: 8),
+      ],
       SecondaryButton('Hủy danh sách', icon: LucideIcons.x, color: AppColors.danger, onPressed: busy ? null : () => _close(ListMenuChoice.cancel)),
       if (widget.list.status == ListStatus.draft) ...[
         const SizedBox(height: 8),

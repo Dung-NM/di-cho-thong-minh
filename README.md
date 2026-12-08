@@ -64,6 +64,13 @@ phải tránh, hay có cách nấu nhắc tới thứ không nằm trong nguyên
 
 Dinh dưỡng mỗi người là số ước tính từ USDA FoodData Central, bộ SR Legacy (4/2018). Mã tra cứu của từng món nằm trong `backend/src/db/migrations/010_nutrition.sql`.
 
+## Cùng nhau đi chợ
+
+Ai trong nhà đổi gì thì các máy khác đang mở app thấy ngay: app giữ một câu hỏi chờ ở `GET /household/changes`, máy chủ trả lời khi có thay đổi. Số đếm nằm trong
+bộ nhớ của máy chủ (`backend/src/services/changes.js`) nên chỉ chạy đúng với một tiến trình máy chủ. Muốn chạy nhiều tiến trình thì phải thay bằng LISTEN/NOTIFY của PostgreSQL.
+
+Chủ hộ giao từng món cho người mua ở menu của danh sách, mục Chia việc mua.
+
 ## Thống kê
 
 Tab Gia đình, dòng Thống kê: năm tuần hoặc năm tháng gần nhất. Tiền lấy từ giá ghi lúc đánh dấu đã mua, món không ghi giá thì đếm riêng chứ không coi là

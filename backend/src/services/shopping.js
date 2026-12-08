@@ -5,6 +5,7 @@ import { readChoice, readDate, readId, readInt, readKey, readQuantity, readText 
 import { daysBetween, isDate, today } from '../rules/expiry.js';
 import { convert, round3 } from '../rules/units.js';
 import { readExpiry, readFood, readPlace, readUnit, remember } from './fridge.js';
+import { mustOwn } from './households.js';
 import { once } from './once.js';
 
 export const MAX_ITEMS = 200;
@@ -19,8 +20,8 @@ const UNDO_WINDOW = '2 minutes';
 export const allLists = (household) =>
   query(
     `SELECT l.id, l.name, l.starts_on AS "startsOn", l.ends_on AS "endsOn", l.status, l.from_plan AS "fromPlan",
-        COALESCE((SELECT json_agg(json_build_object('id', i.id, 'foodId', i.food_id, 'quantity', i.quantity, 'unitId', i.unit_id, 'version', i.version,
-            'bought', CASE WHEN i.bought_at IS NOT NULL THEN json_build_object('key', i.bought_key, 'quantity', i.bought_quantity, 'price', i.price,
+        COALESCE((SELECT json_agg(json_build_object('id', i.id, 'foodId', i.food_id, 'quantity', i.quantity, 'unitId', i.unit_id, 'version', i.version, 'assignedTo', i.assigned_to,
+            'bought', CASE WHEN i.bought_at IS NOT NULL THEN json_build_object('key', i.bought_key, 'by', i.bought_by, 'quantity', i.bought_quantity, 'price', i.price,
               'location', x.location, 'expiresOn', x.expires_on, 'estimated', x.expiry_source IS NOT DISTINCT FROM 'estimated') END) ORDER BY i.id)
           FROM shopping_items i LEFT JOIN fridge_items x ON x.shopping_item_id = i.id WHERE i.list_id = l.id), '[]') AS items
        FROM shopping_lists l
@@ -164,6 +165,19 @@ export async function removeItem(household, { id, itemId }) {
     if (!old) return; // gửi lại, hoặc người khác vừa bỏ ra
     if (old.bought_at) lineBought();
     await query('DELETE FROM shopping_items WHERE id = $1', [old.id]);
+  });
+}
+
+/** Chủ hộ giao từng món cho người mua; `userId` trống là không giao ai. Món vừa bị bỏ ra hay đã mua thì bỏ qua. */
+export async function assign(user, household, { id }, body) {
+  mustOwn(user, household);
+  const lines = Array.isArray(body?.items) ? body.items : [];
+  if (!lines.length || lines.length > MAX_ITEMS) fail(400, 'invalid', 'Chọn ít nhất một món', 'items');
+  const members = new Set((await query('SELECT user_id AS id FROM household_members WHERE household_id = $1', [household.id])).map((m) => m.id));
+  if (lines.some((l) => l?.userId != null && !members.has(l.userId))) fail(409, 'member_gone', 'Có người không còn trong gia đình. Bạn xem lại rồi lưu tiếp nhé.');
+  await tx(async () => {
+    const list = await openList(household, id);
+    for (const l of lines) await query('UPDATE shopping_items SET assigned_to = $3 WHERE id = $1 AND list_id = $2 AND bought_at IS NULL', [readId(l?.itemId), list.id, l.userId ?? null]);
   });
 }
 

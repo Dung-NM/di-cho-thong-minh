@@ -21,14 +21,15 @@ enum ListStatus {
 /// Một lần mua: thực mua bao nhiêu, cất đâu, hạn nào, giá bao nhiêu (FR-05).
 @immutable
 class Purchase {
-  const Purchase({required this.quantity, required this.place, this.expiresOn, this.estimated = false, this.price});
+  const Purchase({required this.quantity, required this.place, this.expiresOn, this.estimated = false, this.price}) : by = null;
 
   Purchase.fromJson(Json j)
     : quantity = (j['quantity'] as num).toDouble(),
       place = j['location'] == null ? null : Place.values.byName(j['location'] as String),
       expiresOn = j['expiresOn'] == null ? null : parseDay(j['expiresOn'] as String),
       estimated = j['estimated'] as bool,
-      price = (j['price'] as num?)?.toInt();
+      price = (j['price'] as num?)?.toInt(),
+      by = j['by'] as int?;
 
   /// Theo đơn vị của dòng trong danh sách.
   final double quantity;
@@ -40,6 +41,9 @@ class Purchase {
 
   /// Đồng, cho cả dòng.
   final int? price;
+
+  /// Mã người mua. Null khi vừa đánh dấu trên máy này mà chưa gửi, hoặc người đó đã xóa tài khoản.
+  final int? by;
 
   Json toJson() => {
     'quantity': quantity,
@@ -57,16 +61,20 @@ class ShoppingItem {
       quantity = (j['quantity'] as num).toDouble(),
       unitId = j['unitId'] as int,
       version = j['version'] as int,
+      assignedTo = j['assignedTo'] as int?,
       bought = j['bought'] == null ? null : Purchase.fromJson(j['bought'] as Json),
       markKey = (j['bought'] as Json?)?['key'] as String?;
 
-  ShoppingItem._(ShoppingItem i, this.bought, this.markKey) : id = i.id, foodId = i.foodId, quantity = i.quantity, unitId = i.unitId, version = i.version;
+  ShoppingItem._(ShoppingItem i, this.bought, this.markKey) : id = i.id, foodId = i.foodId, quantity = i.quantity, unitId = i.unitId, version = i.version, assignedTo = i.assignedTo;
 
   final int id;
   final int foodId;
   final double quantity;
   final int unitId;
   final int version;
+
+  /// Mã người được giao mua, null là chưa giao.
+  final int? assignedTo;
 
   /// Null là chưa mua.
   final Purchase? bought;

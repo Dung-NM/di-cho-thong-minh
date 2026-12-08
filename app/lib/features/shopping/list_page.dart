@@ -14,6 +14,7 @@ import '../../ui/buttons.dart';
 import '../../ui/closing.dart';
 import '../../ui/food_art.dart';
 import '../../ui/headers.dart';
+import '../../ui/inputs.dart';
 import '../../ui/overlays.dart';
 import '../../ui/panels.dart';
 import '../../ui/states.dart';
@@ -22,12 +23,24 @@ import '../../ui/tokens.dart';
 import '../food/food_tile.dart';
 import '../food/pick_page.dart';
 import '../store_status.dart';
+import 'assign_page.dart';
 import 'buy_sheet.dart';
 import 'line_sheet.dart';
 import 'list_menu_sheet.dart';
 
 /// Kết quả khi màn này tự đóng: câu báo, và danh sách có vừa bị xóa không để còn hoàn tác.
 typedef ListClosed = ({String message, bool deleted});
+
+/// Lọc theo người được giao mua.
+enum _Share {
+  all('Tất cả'),
+  mine('Phần của tôi'),
+  free('Chưa giao');
+
+  const _Share(this.label);
+
+  final String label;
+}
 
 /// Một danh sách mua: soạn khi là nháp, đánh dấu khi đang mua, chỉ xem khi đã đóng (BR-07).
 class ListPage extends StatefulWidget {
@@ -56,6 +69,7 @@ class _ListPageState extends State<ListPage> {
   late ShoppingList? _list = _store.listOf(widget.listId);
   bool _busy = false, _leaving = false;
   bool? _showBought;
+  _Share _share = _Share.all;
 
   /// Món vừa chạm còn đứng yên một chút. Trong lúc đó không nhận chạm nữa, kẻo bấm hai lần liền lại trúng món vừa dồn lên.
   int? _justTicked;
@@ -205,6 +219,9 @@ class _ListPageState extends State<ListPage> {
     switch (choice) {
       case ListMenuChoice.renamed:
         _toast('Đã đổi tên');
+      case ListMenuChoice.assign:
+        final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => AssignPage(store: _store, list: _store.listOf(list.id) ?? list)));
+        if (saved == true) _toast('Đã chia việc mua');
       case ListMenuChoice.delete:
         _leaving = true;
         if (await _online(() => _store.deleteList(list.id))) return _leave('Đã xóa ${list.name}', deleted: true);
@@ -295,7 +312,11 @@ class _ListPageState extends State<ListPage> {
   Widget _items(ShoppingList list) {
     final shopping = list.status == ListStatus.shopping;
     bool isDone(ShoppingItem i) => i.bought != null && i.id != _justTicked;
-    final left = [for (final i in list.items) if (!isDone(i)) i], done = [for (final i in list.items) if (isDone(i)) i];
+    final all = [for (final i in list.items) if (!isDone(i)) i], done = [for (final i in list.items) if (isDone(i)) i];
+    // Chưa giao món nào thì không có gì để lọc.
+    final shared = list.status.isOpen && all.any((i) => i.assignedTo != null), share = shared ? _share : _Share.all;
+    bool isIn(ShoppingItem i, _Share s) => switch (s) { _Share.all => true, _Share.mine => i.assignedTo == _store.myId, _Share.free => i.assignedTo == null };
+    final left = [for (final i in all) if (isIn(i, share)) i];
     final showBought = _showBought ?? !shopping; // đang mua thì thu gọn, xem lại thì mở sẵn
     Widget box(Widget child, [EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 16)]) => SliverToBoxAdapter(child: Padding(padding: padding, child: child));
     return RefreshIndicator(
@@ -311,13 +332,24 @@ class _ListPageState extends State<ListPage> {
               NoteBox(icon: LucideIcons.info, tone: NoteTone.info, text: list.status == ListStatus.done ? 'Danh sách đã hoàn thành, chỉ xem được.' : 'Danh sách đã hủy, chỉ xem được.'),
               const SizedBox(height: 12),
             ],
-            if (shopping && left.isEmpty && list.items.isNotEmpty) ...[
+            if (shopping && all.isEmpty && list.items.isNotEmpty) ...[
               const NoteBox(icon: LucideIcons.circleCheck, tone: NoteTone.good, text: 'Đã mua đủ. Bấm Hoàn thành để kết thúc.'),
               const SizedBox(height: 12),
             ],
             if (!list.status.isOpen && left.isNotEmpty && done.isNotEmpty) ...[Text('Chưa mua ${left.length} món', style: AppText.section), const SizedBox(height: 8)],
           ])
             box(note),
+          if (shared) ...[
+            SliverToBoxAdapter(
+              child: ChoiceRow<_Share>(
+                options: {for (final s in _Share.values) s: s == _Share.all ? s.label : '${s.label} (${all.where((i) => isIn(i, s)).length})'},
+                isSelected: (s) => s == share,
+                onChanged: (s) => setState(() => _share = s),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            if (left.isEmpty) box(Text(share == _Share.mine ? 'Bạn không còn món nào phải mua.' : 'Món nào cũng đã có người mua.', style: AppText.body.copyWith(color: AppColors.muted)), const EdgeInsets.fromLTRB(16, 4, 16, 12)),
+          ],
           for (final category in _catalog.categories)
             if ([for (final i in left) if (_catalog.foodOf(i.foodId).categoryId == category.id) i] case final items when items.isNotEmpty) ...[
               box(
@@ -368,6 +400,9 @@ class _ListPageState extends State<ListPage> {
     final food = _catalog.foodOf(item.foodId);
     final shopping = list.status == ListStatus.shopping, bought = item.bought != null;
     final price = item.bought?.price;
+    // Nhà một người thì không cần nói ai mua.
+    final who = _store.eaters.length < 2 ? null : _store.nameOf(bought ? item.bought!.by : item.assignedTo);
+    final notes = [if (price != null) '${formatNumber(price)} đ', if (who != null) bought ? '$who đã mua' : '$who mua'];
     return ListRow(
       leading: Row(
         mainAxisSize: MainAxisSize.min,
@@ -377,7 +412,7 @@ class _ListPageState extends State<ListPage> {
         ],
       ),
       title: food.name,
-      subtitle: price == null ? null : '${formatNumber(price)} đ',
+      subtitle: notes.isEmpty ? null : notes.join(' · '),
       trailing: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 130),
         child: Text(_amountOf(item), textAlign: TextAlign.end, style: AppText.rowTitle),

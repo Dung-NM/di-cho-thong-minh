@@ -21,13 +21,16 @@ import 'ui/phone_frame.dart';
 import 'ui/theme.dart';
 
 class DiChoApp extends StatefulWidget {
-  const DiChoApp({super.key, required this.session, this.reminders = const NoReminders(), this.now = DateTime.now});
+  const DiChoApp({super.key, required this.session, this.reminders = const NoReminders(), this.now = DateTime.now, this.live = false});
 
   final Session session;
   final Reminders reminders;
 
   /// Đồng hồ của máy; kiểm thử thay bằng giờ cố định.
   final DateTime Function() now;
+
+  /// Luôn chờ sẵn thay đổi của người khác. Kiểm thử tắt đi vì vòng chờ này không bao giờ xong.
+  final bool live;
 
   @override
   State<DiChoApp> createState() => _DiChoAppState();
@@ -79,18 +82,19 @@ class _DiChoAppState extends State<DiChoApp> {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     home: AnnotatedRegion<SystemUiOverlayStyle>(
       value: kSystemBars,
-      child: _RootPage(session: widget.session, reminders: widget.reminders, routes: _routes, now: widget.now),
+      child: _RootPage(session: widget.session, reminders: widget.reminders, routes: _routes, now: widget.now, live: widget.live),
     ),
   );
 }
 
 class _RootPage extends StatelessWidget {
-  const _RootPage({required this.session, required this.reminders, required this.routes, required this.now});
+  const _RootPage({required this.session, required this.reminders, required this.routes, required this.now, required this.live});
 
   final Session session;
   final Reminders reminders;
   final RouteObserver<ModalRoute<Object?>> routes;
   final DateTime Function() now;
+  final bool live;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -99,14 +103,14 @@ class _RootPage extends StatelessWidget {
       Stage.starting || Stage.offline => WaitingPage(session: session),
       Stage.signedOut => LoginPage(session: session),
       Stage.noHousehold => JoinPage(session: session),
-      Stage.ready => HomeShell(session: session, reminders: reminders, routes: routes, now: now),
+      Stage.ready => HomeShell(session: session, reminders: reminders, routes: routes, now: now, live: live),
     },
   );
 }
 
 /// Bốn tab chính. Mỗi tab giữ nguyên trạng thái khi chuyển qua lại.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.session, required this.reminders, required this.routes, required this.now});
+  const HomeShell({super.key, required this.session, required this.reminders, required this.routes, required this.now, required this.live});
 
   final Session session;
   final Reminders reminders;
@@ -114,6 +118,7 @@ class HomeShell extends StatefulWidget {
   /// Báo khi màn đang che bốn tab vừa đóng.
   final RouteObserver<ModalRoute<Object?>> routes;
   final DateTime Function() now;
+  final bool live;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -136,6 +141,7 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     widget.session.local,
     owner: homeOwner(widget.session.me, widget.session.household),
     onLeftHousehold: widget.session.refreshQuietly,
+    onOthersChanged: widget.session.refreshQuietly, // có thể là người vào nhà, ra khỏi nhà hay số ngày nhắc
   );
   late final AppLifecycleListener _lifecycle;
   int _index = 0;
@@ -151,12 +157,15 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
       ..addListener(_offerReminders)
       ..start();
     _lifecycle = AppLifecycleListener(
+      onHide: _store.stopWatching,
       onResume: () {
         _today.check();
         _store.refreshQuietly();
+        _watch();
         _checkReminders(); // có thể vừa bật tắt trong cài đặt của máy
       },
     );
+    _watch();
     widget.reminders.opened.addListener(_onReminder);
     _onReminder();
     _checkReminders();
@@ -170,6 +179,10 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   void didChangeDependencies() {
     super.didChangeDependencies();
     widget.routes.subscribe(this, ModalRoute.of(context)!);
+  }
+
+  void _watch() {
+    if (widget.live) _store.watch().ignore();
   }
 
   @override

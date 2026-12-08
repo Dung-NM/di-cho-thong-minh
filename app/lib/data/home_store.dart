@@ -22,7 +22,7 @@ import 'text.dart';
 ///
 /// Đánh dấu đã mua thì khác: hiện ngay trên máy, xếp vào hàng chờ được lưu lại, rồi gửi khi có mạng (NFR-05).
 class HomeStore extends ChangeNotifier {
-  HomeStore(this._api, this._local, {required this.owner, this.onLeftHousehold});
+  HomeStore(this._api, this._local, {required this.owner, this.onLeftHousehold, this.onOthersChanged});
 
   final ApiClient _api;
   final LocalStore _local;
@@ -32,6 +32,9 @@ class HomeStore extends ChangeNotifier {
 
   /// Gọi khi máy chủ nói người này không còn trong gia đình.
   final VoidCallback? onLeftHousehold;
+
+  /// Gọi khi người khác trong nhà vừa đổi gì đó, sau khi đã lấy dữ liệu mới.
+  final VoidCallback? onOthersChanged;
 
   Fridge? fridge;
   List<ShoppingList> _saved = const [];
@@ -57,6 +60,13 @@ class HomeStore extends ChangeNotifier {
   /// Ăn uống của từng người trong nhà, và những công thức có người không ăn được.
   List<Eater> eaters = const [];
   Map<int, List<Clash>> _clashes = const {};
+
+  /// Mã của người đang dùng máy này, và người đó có phải chủ hộ không.
+  int? myId;
+  bool isOwner = false;
+
+  /// "Bạn" hoặc tên người trong nhà; null khi người đó đã rời nhà.
+  String? nameOf(int? userId) => userId == null ? null : userId == myId ? 'Bạn' : eaters.where((e) => e.userId == userId).firstOrNull?.name;
 
   /// Máy chủ đã bật gợi ý bằng AI chưa.
   bool hasAi = false;
@@ -167,6 +177,10 @@ class HomeStore extends ChangeNotifier {
       (_clashes[c['recipeId'] as int] ??= []).add(Clash.fromJson(c));
     }
     hasAi = j['ai'] as bool? ?? false;
+    final me = j['me'] as Json?;
+    myId = me?['id'] as int?;
+    isOwner = me?['isOwner'] as bool? ?? false;
+    _rev = j['rev'] as String?;
     meals = [for (final m in (j['meals'] as List? ?? const []).cast<Json>()) Meal.fromJson(m)]
       ..sort((a, b) => [a.day.compareTo(b.day), a.time.index - b.time.index, a.id - b.id].firstWhere((n) => n != 0, orElse: () => 0));
     _online();
@@ -178,6 +192,45 @@ class HomeStore extends ChangeNotifier {
     lists = [for (final l in _saved) l.after(last)];
     notifyListeners();
   }
+
+  // ---------- Người khác vừa đổi ----------
+
+  /// Số lần thay đổi của dữ liệu đang có trên máy, do máy chủ đếm.
+  String? _rev;
+
+  /// Mỗi lần bật lại là một lượt mới, vòng chờ của lượt cũ tự dừng.
+  int _watch = 0;
+
+  static const _settle = Duration(milliseconds: 300), _pause = Duration(seconds: 5);
+
+  /// Giữ một câu hỏi chờ sẵn ở máy chủ; người khác vừa đổi gì là lấy dữ liệu mới ngay.
+  Future<void> watch() async {
+    final turn = ++_watch;
+    bool stopped() => _closed || turn != _watch || _api.token == null;
+    while (!stopped()) {
+      final asked = _rev;
+      try {
+        // Chưa có dữ liệu hoặc đang mất mạng thì đã có chỗ khác lo việc thử lại.
+        if (asked == null || error != null) {
+          await Future<void>.delayed(_pause);
+          continue;
+        }
+        final data = (await _api.get('/household/changes', query: {'since': asked}, wait: const Duration(seconds: 40)))! as Json;
+        // Đợi một nhịp: nếu chính máy này vừa đổi thì câu trả lời của lần đổi đó đã mang số mới.
+        await Future<void>.delayed(_settle);
+        if (stopped() || data['rev'] == _rev || data['rev'] == asked) continue;
+        await refresh();
+        if (!stopped()) onOthersChanged?.call();
+      } on ApiException catch (e) {
+        if (stopped()) return;
+        if (e.code == 'no_household') return onLeftHousehold?.call();
+        await Future<void>.delayed(_pause);
+      }
+    }
+  }
+
+  /// App vào nền thì thôi chờ cho đỡ tốn pin; mở lại thì [watch] tiếp.
+  void stopWatching() => _watch++;
 
   // ---------- Mất mạng ----------
 
@@ -293,6 +346,10 @@ class HomeStore extends ChangeNotifier {
     if (_marks.isNotEmpty) await _flush();
     await _change(() => _api.put('/household/lists/$id/status', {'status': status.name}));
   }
+
+  /// Chủ hộ giao món: mã dòng tới mã người mua, null là không giao ai.
+  Future<void> assign(int listId, Map<int, int?> to) =>
+      _change(() => _api.put('/household/lists/$listId/assign', {'items': [for (final MapEntry(:key, :value) in to.entries) {'itemId': key, 'userId': value}]}));
 
   Future<void> addToList(int id, List<({int foodId, double quantity, int unitId})> lines, String requestId) => _change(
     () => _api.post('/household/lists/$id/items', {

@@ -41,7 +41,7 @@ export async function everything(user, household) {
     common: (await query('SELECT id FROM foods WHERE common_rank IS NOT NULL AND household_id IS NULL AND hidden_at IS NULL ORDER BY common_rank')).map((r) => r.id),
   };
   const eating = await eatersOf(household), clashes = conflicts(eating, view);
-  return { ...view, eating, conflicts: clashes, ai: ready(), suggestions: suggestions(household, { ...view, conflicts: clashes }) };
+  return { ...view, me: { id: user.id, isOwner: household.owner_id === user.id }, eating, conflicts: clashes, ai: ready(), suggestions: suggestions(household, { ...view, conflicts: clashes }) };
 }
 
 // ---------- Cất vào ----------

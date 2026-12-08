@@ -9,6 +9,7 @@ import '../../ui/tokens.dart';
 import 'entry_actions.dart';
 import 'ladder.dart';
 import 'shelf_life_editor.dart';
+import 'tip_field.dart';
 
 class FoodForm extends StatefulWidget {
   const FoodForm({super.key, required this.admin, this.food, this.name = ''});
@@ -25,6 +26,7 @@ class FoodForm extends StatefulWidget {
 
 class _FoodFormState extends State<FoodForm> with FormSubmit, CatalogForm {
   late final _name = TextEditingController(text: widget.food?.name ?? widget.name);
+  late final _tip = TextEditingController(text: widget.food?.tip);
   final _scroll = ScrollController();
   late final Catalog _catalog = widget.admin.catalog!;
 
@@ -45,6 +47,7 @@ class _FoodFormState extends State<FoodForm> with FormSubmit, CatalogForm {
   @override
   void dispose() {
     _name.dispose();
+    _tip.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -59,6 +62,7 @@ class _FoodFormState extends State<FoodForm> with FormSubmit, CatalogForm {
         'unitId': _unitId,
         'conversion': c == null ? null : {'kind': c.kind.name, 'factor': c.factor},
         'own': _own?.toJson(),
+        'tip': _tip.text,
       }),
       'Đã lưu ${_name.text.trim()}',
     );
@@ -112,6 +116,8 @@ class _FoodFormState extends State<FoodForm> with FormSubmit, CatalogForm {
           ShelfLifeEditor(value: own, onChanged: (v) => setState(() => _own = v))
         else if (category != null)
           Text('Theo loại ${category.name}: ${category.shelfLife.describe()}', style: AppText.small),
+        const SizedBox(height: 18),
+        TipField(_tip, error: errors['tip'], helper: category?.tip == null ? null : 'Để trống thì theo loại: ${category!.tip}', onChanged: () => clearError('tip')),
         const SizedBox(height: 10),
         if (widget.food case final f?) ...actionsFor(f, 'thực phẩm'),
       ],

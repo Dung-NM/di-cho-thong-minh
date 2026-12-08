@@ -50,7 +50,7 @@ export async function createHousehold(user, body) {
   }
 }
 
-function mustOwn(user, household) {
+export function mustOwn(user, household) {
   if (household.owner_id !== user.id) fail(403, 'not_owner', 'Chỉ chủ hộ làm được việc này');
 }
 
@@ -111,6 +111,10 @@ export async function removeMember(user, household, memberId) {
   mustOwn(user, household);
   const id = readId(memberId);
   if (id === household.owner_id) fail(409, 'is_owner', 'Không xóa được chủ hộ');
-  const row = await one('DELETE FROM household_members WHERE user_id = $1 AND household_id = $2 RETURNING user_id', [id, household.id]);
-  if (!row) fail(404, 'not_found', 'Người này không còn trong gia đình');
+  await tx(async () => {
+    const row = await one('DELETE FROM household_members WHERE user_id = $1 AND household_id = $2 RETURNING user_id', [id, household.id]);
+    if (!row) fail(404, 'not_found', 'Người này không còn trong gia đình');
+    // Món đang giao cho người này thành chưa giao, kẻo ai cũng tưởng có người mua rồi.
+    await query('UPDATE shopping_items SET assigned_to = NULL WHERE assigned_to = $1 AND bought_at IS NULL AND list_id IN (SELECT id FROM shopping_lists WHERE household_id = $2)', [id, household.id]);
+  });
 }

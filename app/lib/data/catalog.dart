@@ -67,11 +67,14 @@ class ShelfLife {
 
 /// Phần chung của món, loại và đơn vị trong màn quản trị.
 sealed class CatalogEntry {
-  CatalogEntry(Json j) : id = j['id'] as int, name = j['name'] as String, hidden = j['hidden'] as bool, inUse = j['inUse'] as bool? ?? true;
+  CatalogEntry(Json j) : id = j['id'] as int, name = j['name'] as String, hidden = j['hidden'] as bool, tip = j['tip'] as String?, inUse = j['inUse'] as bool? ?? true;
 
   final int id;
   final String name;
   final bool hidden;
+
+  /// Cách bảo quản. Đơn vị không có; món để trống thì theo loại.
+  final String? tip;
 
   /// Đang được dùng ở đâu đó: chỉ ẩn được, không xóa được (BR-08).
   final bool inUse;
@@ -167,6 +170,14 @@ class Catalog {
 
   /// Số ngày bảo quản đang áp dụng cho món: đặt riêng, không thì theo loại.
   ShelfLife shelfLifeOf(Food f) => f.own ?? categoryOf(f.categoryId).shelfLife;
+
+  /// Nên cất thế nào: câu của món, không có thì của loại, rồi tới nơi để được lâu nhất. Null khi không có gì để nói.
+  String? storageAdvice(Food f) {
+    final life = shelfLifeOf(f), days = life.needsExpiry ? life.days : const <Place, int>{};
+    final best = days.length < 2 ? null : days.entries.reduce((a, b) => b.value > a.value ? b : a);
+    final parts = [?f.tip ?? categoryOf(f.categoryId).tip, if (best != null) 'Để được lâu nhất ở ${best.key.label.toLowerCase()}, khoảng ${best.value} ngày.'];
+    return parts.isEmpty ? null : parts.join(' ');
+  }
 
   /// Món không cần theo dõi hạn thì coi là gia vị, nhà nào cũng sẵn (BR-10).
   bool isSpice(Food f) => !shelfLifeOf(f).needsExpiry;

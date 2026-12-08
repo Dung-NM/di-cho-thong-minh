@@ -290,7 +290,7 @@ Map<String, dynamic> leftoverJson(int id, String name, int servings, {String loc
 };
 
 /// Cùng dạng với GET /household/data. Mặc định là nhà mới: tủ trống, chưa có danh sách.
-Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], List<Map<String, dynamic>> leftovers = const [], List<Map<String, dynamic>> suggestions = const [], Map<String, dynamic>? catalog, Eating eating = const (eaters: [], conflicts: [], ai: false)}) => {
+Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], List<Map<String, dynamic>> usual = const [], List<Map<String, dynamic>> lists = const [], List<Map<String, dynamic>> recipes = const [], List<Map<String, dynamic>> meals = const [], List<Map<String, dynamic>> library = const [], List<int> favourites = const [], List<Map<String, dynamic>> leftovers = const [], List<Map<String, dynamic>> suggestions = const [], Map<String, dynamic>? catalog, Eating eating = const (eaters: [], conflicts: [], ai: false), bool isOwner = true, String rev = 'so-1'}) => {
   'catalog': catalog ?? catalogJson(),
   'items': items,
   'leftovers': leftovers,
@@ -305,6 +305,8 @@ Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], Li
   'eating': eating.eaters.isEmpty ? [eaterJson(1, 'Lan'), eaterJson(2, 'Minh'), eaterJson(3, 'Hoa')] : eating.eaters,
   'conflicts': eating.conflicts,
   'ai': eating.ai,
+  'me': {'id': 1, 'isOwner': isOwner},
+  'rev': rev,
 };
 
 /// Ăn uống của cả nhà, công thức có người không ăn được, và máy chủ có bật AI không.

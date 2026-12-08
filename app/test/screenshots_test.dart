@@ -269,6 +269,24 @@ void main() {
     await shot(tester, 'sua_nguyen_lieu');
   });
 
+  testWidgets('ảnh chia việc mua', (tester) async {
+    usePhone(tester);
+    final list = weekendList();
+    final items = (list['items'] as List).cast<Map<String, dynamic>>();
+    items[0]['assignedTo'] = 1;
+    items[2]['assignedTo'] = 2;
+    items[4]['bought'] = boughtJson(12, price: 42000, by: 3);
+    await openApp(tester, server: ShopServer(lists: [list]));
+    await tester.tap(find.text('Đi chợ cuối tuần'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Đã mua 1 món'));
+    await shot(tester, 'phan_cua_ai');
+    await tester.tap(find.byTooltip('Tùy chọn danh sách'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chia việc mua'));
+    await shot(tester, 'chia_viec');
+  });
+
   testWidgets('ảnh thống kê', (tester) async {
     usePhone(tester, height: 1900);
     await openApp(tester, server: FakeServer()..on['GET /household/stats'] = (_) => jsonResponse({'data': statsJson()}));

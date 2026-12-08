@@ -178,7 +178,7 @@ test('FR-05: tủ có 200 g thịt, đánh dấu đã mua 1 kg thì tủ có 1.2
   const [item] = list.items;
   let d = await done(mark(item, 'buy', 'danh-dau-1', { price: 280000 }));
   assert.equal(total(d, 'Thịt bò thăn'), 1200);
-  assert.deepEqual(listOf(d, list.id).items[0].bought, { key: 'danh-dau-1', quantity: 1, price: 280000, location: 'cool', expiresOn: addDays(today(), 3), estimated: true });
+  assert.deepEqual(listOf(d, list.id).items[0].bought, { key: 'danh-dau-1', by: before.me.id, quantity: 1, price: 280000, location: 'cool', expiresOn: addDays(today(), 3), estimated: true });
   assert.equal(d.items.at(-1).storedOn, today());
   d = await done(mark(item, 'unbuy', 'danh-dau-1'));
   assert.deepEqual(d.items, before.items);

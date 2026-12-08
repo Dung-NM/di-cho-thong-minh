@@ -2,6 +2,7 @@ import express from 'express';
 import { fail } from './lib/errors.js';
 import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
+import { changed, changedForAll, revOf, waitForChange } from './services/changes.js';
 import * as cooking from './services/cooking.js';
 import * as eating from './services/eating.js';
 import * as fridge from './services/fridge.js';
@@ -14,6 +15,12 @@ import * as reminders from './services/reminders.js';
 import * as shopping from './services/shopping.js';
 import * as stats from './services/stats.js';
 import * as suggest from './services/suggest.js';
+
+/** App hỏi lại sau mỗi lần hết giờ. Ngắn hơn giới hạn 30 giây của nhiều nơi đặt máy chủ. */
+const LONG_POLL = 25_000;
+
+/** Những lời gọi POST chỉ để hỏi, không đổi dữ liệu của nhà. */
+const ASKS = ['/reminder', '/ideas', '/menu', '/plan/needs'];
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
 
@@ -62,6 +69,7 @@ export function routes() {
   });
   r.post('/invites/:id/accept', async (req, res) => {
     await households.acceptInvite(req.user, req.params.id);
+    changed((await households.householdOf(req.user.id)).id);
     await me(req, res);
   });
   r.post('/invites/:id/decline', async (req, res) => {
@@ -70,6 +78,20 @@ export function routes() {
   });
 
   r.use('/household', gate(inHousehold));
+  // Báo trước khi trả lời, để câu trả lời mang đúng số mới và máy vừa gửi khỏi phải lấy lại lần nữa.
+  r.use('/household', (req, res, next) => {
+    if (req.method === 'GET' || ASKS.includes(req.path)) return next();
+    req.touch = () => {
+      req.touch = () => {};
+      changed(req.household.id);
+    };
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode < 400) req.touch();
+      return json(body);
+    };
+    next();
+  });
   r.post('/household/invites', async (req, res) => {
     await households.invite(req.user, req.household, req.body);
     await me(req, res, 201);
@@ -90,7 +112,16 @@ export function routes() {
   r.post('/household/reminder', async (req, res) => send(res, { reminder: await reminders.take(req.user, req.household) }));
 
   // Mỗi thay đổi trả về mọi dữ liệu của nhà để app luôn khớp với máy chủ.
-  const whole = async (req, res, more, status) => send(res, { ...(await fridge.everything(req.user, req.household)), ...more }, status);
+  const whole = async (req, res, more, status) => {
+    req.touch?.();
+    const rev = revOf(req.household.id); // lấy số trước khi đọc: có ai đổi thêm trong lúc đọc thì app sẽ lấy lại
+    send(res, { rev, ...(await fridge.everything(req.user, req.household)), ...more }, status);
+  };
+  r.get('/household/changes', async (req, res) => {
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    send(res, await waitForChange(req.household.id, req.query.since, LONG_POLL, gone.signal));
+  });
   r.get('/household/data', (req, res) => whole(req, res));
   r.get('/household/stats', async (req, res) => send(res, await stats.stats(req.household, req.query)));
   r.post('/household/fridge', async (req, res) => {
@@ -133,6 +164,10 @@ export function routes() {
     await whole(req, res, { undoId });
   });
 
+  r.put('/household/lists/:id/assign', async (req, res) => {
+    await shopping.assign(req.user, req.household, req.params, req.body);
+    await whole(req, res);
+  });
   r.post('/household/lists', async (req, res) => {
     const listId = await shopping.create(req.user, req.household, req.body);
     await whole(req, res, { listId }, 201);
@@ -192,6 +227,10 @@ export function routes() {
   });
 
   r.use('/admin', gate(isAdmin));
+  r.use('/admin', (req, res, next) => {
+    if (req.method !== 'GET') res.on('finish', () => res.statusCode < 400 && changedForAll());
+    next();
+  });
   const allCatalog = async (res, status) => send(res, await catalog.forAdmin(), status);
   const allShared = async (res, status) => send(res, { recipes: await meals.shared.all() }, status);
   r.get('/admin/catalog', (_req, res) => allCatalog(res));

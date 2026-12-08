@@ -122,7 +122,16 @@ export async function seedDemo(base) {
   };
   const past = await buyList(minh, 'Chợ cuối tuần trước', -7, -5, BOUGHT);
   await call('PUT', `/household/lists/${past}/status`, lan, { status: 'done' });
-  await buyList(minh, 'Đi chợ hôm nay', 0, 0, SHOPPING);
+  const now = await buyList(minh, 'Đi chợ hôm nay', 0, 0, SHOPPING);
+  const people = (await call('GET', '/me', lan)).household.members;
+  const { lists } = await call('GET', '/household/data', lan);
+  const share = { Lan: ['Cá lóc', 'Nấm rơm'], Minh: ['Bánh phở khô'] }; // còn gừng chưa giao ai
+  await call('PUT', `/household/lists/${now}/assign`, lan, {
+    items: Object.entries(share).flatMap(([who, names]) => names.map((name) => ({
+      itemId: lists.find((l) => l.id === now).items.find((i) => i.foodId === food(name).id).id,
+      userId: people.find((p) => p.name === who).id,
+    }))),
+  });
   const { listId: draft } = await call('POST', '/household/lists', lan, { requestId: key(), name: 'Đồ khô tháng sau', startsOn: day(7), endsOn: day(13) });
   await call('POST', `/household/lists/${draft}/items`, lan, { requestId: key(), items: [['Gạo ST25', 10], ['Mì trứng', 5], ['Dầu ăn', 2]].map(line) });
 

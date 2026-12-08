@@ -17,9 +17,9 @@ const UNIT_USES = ['foods', 'food_conversions', ...FOOD_USES];
 const usedIn = (tables, column, id) => `(${tables.map((t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.${column} = ${id})`).join(' OR ')})`;
 
 const UNITS = `SELECT u.id, u.name, u.kind, u.factor, u.is_base AS "isBase", u.hidden_at IS NOT NULL AS hidden`;
-const CATEGORIES = `SELECT c.id, c.name, c.art, c.needs_expiry AS "needsExpiry", ${DAYS('c')} AS days, c.hidden_at IS NOT NULL AS hidden`;
+const CATEGORIES = `SELECT c.id, c.name, c.art, c.needs_expiry AS "needsExpiry", ${DAYS('c')} AS days, c.storage_tip AS tip, c.hidden_at IS NOT NULL AS hidden`;
 const FOODS = `SELECT f.id, f.name, f.art, f.category_id AS "categoryId", f.unit_id AS "unitId", f.default_location AS location,
-    f.household_id IS NOT NULL AS "isPrivate", f.hidden_at IS NOT NULL AS hidden,
+    f.household_id IS NOT NULL AS "isPrivate", f.hidden_at IS NOT NULL AS hidden, f.storage_tip AS tip,
     CASE WHEN f.own_days THEN json_build_object('needsExpiry', COALESCE(f.needs_expiry, TRUE), 'days', ${DAYS('f')}) END AS own,
     COALESCE((SELECT json_agg(json_build_object('unitId', k.unit_id, 'kind', k.kind, 'factor', k.factor) ORDER BY k.unit_id)
                 FROM food_conversions k WHERE k.food_id = f.id), '[]') AS conversions,
@@ -135,19 +135,21 @@ export const units = {
 
 // ---------- Loại ----------
 
-const readCategory = (body) => [readText(body, 'name', { max: 50, empty: 'Nhập tên loại' }), ...readShelfLife(body)];
+/** Cách bảo quản, để trống được. */
+const readTip = (body) => (typeof body?.tip === 'string' && body.tip.trim() ? readText(body, 'tip', { max: 300 }) : null);
+const readCategory = (body) => [readText(body, 'name', { max: 50, empty: 'Nhập tên loại' }), ...readShelfLife(body), readTip(body)];
 const sameCategory = (name) => () => one('SELECT name, hidden_at FROM categories WHERE lower(btrim(name)) = lower($1)', [name]);
 
 export const categories = {
   ...shelf('categories', 'TRUE', 'Loại này đang có thực phẩm nên chỉ ẩn được, không xóa được'),
   async create(body) {
     const row = readCategory(body);
-    await saving(row[0], sameCategory(row[0]), () => query('INSERT INTO categories (name, needs_expiry, days_cool, days_freezer, days_pantry) VALUES ($1, $2, $3, $4, $5)', row));
+    await saving(row[0], sameCategory(row[0]), () => query('INSERT INTO categories (name, needs_expiry, days_cool, days_freezer, days_pantry, storage_tip) VALUES ($1, $2, $3, $4, $5, $6)', row));
   },
   async update(id, body) {
     const row = readCategory(body);
     const done = await saving(row[0], sameCategory(row[0]), () =>
-      one('UPDATE categories SET name = $2, needs_expiry = $3, days_cool = $4, days_freezer = $5, days_pantry = $6 WHERE id = $1 RETURNING id', [readId(id), ...row]));
+      one('UPDATE categories SET name = $2, needs_expiry = $3, days_cool = $4, days_freezer = $5, days_pantry = $6, storage_tip = $7 WHERE id = $1 RETURNING id', [readId(id), ...row]));
     if (!done) missing();
   },
 };
@@ -185,7 +187,7 @@ const insertFood = (name, category, unit, householdId, userId) =>
 async function writeDetails(foodId, body, unit) {
   const own = body?.own ?? null;
   const [needs, ...days] = own ? readShelfLife(own) : [null, null, null, null];
-  await query('UPDATE foods SET own_days = $2, needs_expiry = $3, days_cool = $4, days_freezer = $5, days_pantry = $6 WHERE id = $1', [foodId, own !== null, needs, ...days]);
+  await query('UPDATE foods SET own_days = $2, needs_expiry = $3, days_cool = $4, days_freezer = $5, days_pantry = $6, storage_tip = $7 WHERE id = $1', [foodId, own !== null, needs, ...days, readTip(body)]);
   const c = readConversion(body, unit);
   await query('DELETE FROM food_conversions WHERE food_id = $1 AND unit_id = $2', [foodId, unit.id]);
   if (c) await query('INSERT INTO food_conversions (food_id, unit_id, kind, factor) VALUES ($1, $2, $3, $4)', [foodId, unit.id, c.kind, c.factor]);

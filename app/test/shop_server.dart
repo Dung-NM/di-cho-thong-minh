@@ -7,9 +7,9 @@ import 'support.dart';
 /// Chỗ đường truyền bị đứt: trước khi tới máy chủ, hay sau khi máy chủ đã làm xong mà app chưa nghe được trả lời.
 enum Cut { before, after }
 
-Map<String, dynamic> shopItem(int id, int foodId, num quantity, int unitId, {Map<String, dynamic>? bought}) => {'id': id, 'foodId': foodId, 'quantity': quantity, 'unitId': unitId, 'version': 1, 'bought': bought};
+Map<String, dynamic> shopItem(int id, int foodId, num quantity, int unitId, {Map<String, dynamic>? bought, int? to}) => {'id': id, 'assignedTo': to, 'foodId': foodId, 'quantity': quantity, 'unitId': unitId, 'version': 1, 'bought': bought};
 
-Map<String, dynamic> boughtJson(num quantity, {String key = 'cua-minh', int? price, String? location = 'cool', String? expiresOn = '2026-12-30'}) => {'key': key, 'quantity': quantity, 'price': price, 'location': location, 'expiresOn': location == null ? null : expiresOn, 'estimated': location != null && expiresOn != null};
+Map<String, dynamic> boughtJson(num quantity, {String key = 'cua-minh', int? by, int? price, String? location = 'cool', String? expiresOn = '2026-12-30'}) => {'key': key, 'by': by, 'quantity': quantity, 'price': price, 'location': location, 'expiresOn': location == null ? null : expiresOn, 'estimated': location != null && expiresOn != null};
 
 Map<String, dynamic> listJson(int id, String name, String status, List<Map<String, dynamic>> items, {String startsOn = '2026-12-27', String? endsOn}) => {'id': id, 'name': name, 'startsOn': startsOn, 'endsOn': endsOn ?? startsOn, 'status': status, 'items': items};
 
@@ -30,6 +30,8 @@ class ShopServer extends FakeServer {
   final List<Map<String, dynamic>> lists;
   final List<Map<String, dynamic>> items;
   late final List<Map<String, dynamic>> usual;
+  bool isOwner = true;
+  String rev = 'so-1';
   final deleted = <Map<String, dynamic>>[];
   final sent = <Map<String, dynamic>>[];
   final _done = <String, Object?>{};
@@ -38,7 +40,7 @@ class ShopServer extends FakeServer {
   /// Đứt đúng một lần ở lần gửi tới.
   Cut? cut;
 
-  http.Response _reply([Map<String, dynamic> more = const {}]) => jsonResponse({'data': {...fridgeJson(items: items, usual: usual, lists: lists), ...more}});
+  http.Response _reply([Map<String, dynamic> more = const {}]) => jsonResponse({'data': {...fridgeJson(items: items, usual: usual, lists: lists, isOwner: isOwner, rev: rev), ...more}});
 
   Map<String, dynamic> list(int id) => lists.firstWhere((l) => l['id'] == id);
   List<Map<String, dynamic>> itemsOf(int listId) => (list(listId)['items'] as List).cast();
@@ -88,6 +90,10 @@ class ShopServer extends FakeServer {
           }
           return null;
         });
+      case ('PUT', 'assign'):
+        for (final l in (body['items'] as List).cast<Map<String, dynamic>>()) {
+          itemsOf(id).firstWhere((i) => i['id'] == l['itemId'])['assignedTo'] = l['userId'];
+        }
       case ('PUT', 'items'):
         final item = itemsOf(id).firstWhere((i) => i['id'] == int.parse(parts[2]));
         if (item['version'] != body['version']) return errorResponse(409, 'changed', 'Món này vừa được sửa ở máy khác.');
