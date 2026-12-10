@@ -103,7 +103,7 @@ class _AddMealPageState extends State<AddMealPage> with FormSubmit {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _store,
     builder: (context, _) {
-      final all = _store.dishes, chosen = _recipeId == null ? null : _store.recipeOf(_recipeId!);
+      final all = [for (final r in _store.dishes) if (!r.hidden) r], chosen = _recipeId == null ? null : _store.recipeOf(_recipeId!);
       if (all.isEmpty) {
         return ActionPage(
           header: const PageHeader('Thêm món vào kế hoạch'),

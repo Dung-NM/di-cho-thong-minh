@@ -27,7 +27,7 @@ export function kitchenOf({ units, categories, foods }) {
 export const usualServings = (meals) => (meals.length ? meals.reduce((a, b) => (a.id > b.id ? a : b)).servings : USUAL_SERVINGS);
 
 /** Công thức nhà này nấu được. */
-export const cookable = ({ recipes, library }) => [...recipes, ...library.filter((r) => !r.hidden)];
+export const cookable = ({ recipes, library }) => [...recipes, ...library].filter((r) => !r.hidden);
 
 /** Gợi ý theo dữ liệu vừa gửi cho app, để app luôn thấy gợi ý khớp với tủ. Món có người dị ứng thì không gợi ý. */
 export const suggestions = (household, { catalog, items, recipes, library, meals, conflicts }) =>

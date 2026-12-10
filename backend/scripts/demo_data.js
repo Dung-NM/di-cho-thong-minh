@@ -155,11 +155,38 @@ export async function seedDemo(base) {
       await call('POST', '/household/meals', token, { requestId: key(), date: day(i), meal: 'dinner', recipeId: (library.find((r) => r.name === dish) ?? fail(dish)).id, servings: 4 });
     }
   }
+  await adminDesk({ call, join, lan, food, units, key });
   const mine = await call('GET', '/household/data', lan);
   const cooked = mine.recipes.find((r) => r.name === 'Canh bí đỏ nấu tôm');
   await call('POST', '/household/cook', minh, { requestId: key(), recipeId: cooked.id, servings: 6, items: [], leftover: { servings: 2, location: 'cool' } });
   for (const dish of FAVOURITES) {
     await call('PUT', `/household/recipes/${([...mine.recipes, ...mine.library].find((r) => r.name === dish) ?? fail(dish)).id}/favourite`, lan, { favourite: true });
+  }
+}
+
+/** Việc cho quản trị viên: vài mục chờ duyệt, một tài khoản đang khóa, một tài khoản chưa xác minh. */
+async function adminDesk({ call, join, lan, food, units, key }) {
+  const { items } = await call('GET', '/admin/reviews', lan);
+  for (const { type, id, version } of items) await call('PUT', `/admin/reviews/${type}/${id}`, lan, { state: 'ok', version });
+
+  const binh = await join({ name: 'Bình', email: 'binh@example.com' });
+  await call('POST', '/household', binh, { name: 'Nhà Bình' });
+  const greens = food('Rau muống');
+  const { food: added } = await call('POST', '/household/foods', binh, { name: 'Rau den', categoryId: food('Chuối').categoryId, unitId: greens.unitId });
+  await call('POST', '/household/recipes', binh, {
+    requestId: key(), name: 'Canh rau dền thịt băm', kind: 'soup', servings: 2, steps: '',
+    ingredients: [{ foodId: added.id, quantity: 1, unitId: greens.unitId }, { foodId: food('Thịt heo xay').id, quantity: 5000, unitId: units.get('g') }],
+  });
+
+  await join({ name: 'Tài khoản thử', email: 'thu@example.com' });
+  const { users: [locked] } = await call('GET', '/admin/users?q=thu@example.com', lan);
+  await call('PUT', `/admin/users/${locked.id}/locked`, lan, { locked: true });
+  const send = mailer.send;
+  mailer.send = async () => {};
+  try {
+    await call('POST', '/admin/users', lan, { name: 'Tuấn', email: 'tuan@example.com' });
+  } finally {
+    mailer.send = send;
   }
 }
 

@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { closeDb, openDb } from './db/index.js';
+import { changedForAll } from './services/changes.js';
 
 await openDb();
 const server = createApp().listen(config.port, config.host, (err) => {
@@ -18,6 +19,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
       await closeDb();
       process.exit(0);
     });
-    server.closeIdleConnections();
+    changedForAll(); // các máy đang chờ thay đổi được trả lời luôn, khỏi giữ máy chủ lại
+    setTimeout(() => server.closeAllConnections(), 5000).unref();
   });
 }

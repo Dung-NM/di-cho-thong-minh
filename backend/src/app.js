@@ -3,6 +3,7 @@ import express from 'express';
 import { config } from './config.js';
 import { one } from './db/index.js';
 import { ApiError } from './lib/errors.js';
+import { measure, noteError } from './lib/metrics.js';
 import { routes } from './routes.js';
 
 export function createApp({ webDir = config.webDir } = {}) {
@@ -20,6 +21,7 @@ export function createApp({ webDir = config.webDir } = {}) {
   // Trình duyệt hỏi lại mỗi lần mở, để không giữ bản web cũ sau khi đóng gói lại.
   app.use(express.static(webDir, { cacheControl: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
+  app.use(measure);
   app.use(routes());
 
   app.use((req) => {
@@ -28,7 +30,7 @@ export function createApp({ webDir = config.webDir } = {}) {
 
   // Thành công: { data }. Lỗi: { error: { code, message, field } }.
   // eslint-disable-next-line no-unused-vars
-  app.use((err, _req, res, _next) => {
+  app.use((err, req, res, _next) => {
     if (err instanceof ApiError) {
       return res.status(err.status).json({ error: { code: err.code, message: err.message, field: err.field } });
     }
@@ -38,6 +40,7 @@ export function createApp({ webDir = config.webDir } = {}) {
     if (err.type === 'entity.too.large') {
       return res.status(413).json({ error: { code: 'too_large', message: 'Dữ liệu gửi lên quá lớn', field: null } });
     }
+    noteError(err, req);
     console.error(err); // chi tiết chỉ ghi ở máy chủ, không gửi cho app
     res.status(500).json({ error: { code: 'server_error', message: 'Máy chủ gặp lỗi, bạn thử lại sau nhé', field: null } });
   });

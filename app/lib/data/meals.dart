@@ -56,6 +56,7 @@ class Recipe {
       inUse = j['inUse'] as bool? ?? true,
       homes = j['homes'] as int? ?? 0,
       name = j['name'] as String,
+      note = j['note'] as String?,
       servings = j['servings'] as int,
       steps = j['steps'] as String,
       version = j['version'] as int,
@@ -66,6 +67,9 @@ class Recipe {
   final int servings;
   final DishKind? kind;
   final bool isShared, hidden;
+
+  /// Lý do quản trị viên ẩn công thức của nhà.
+  final String? note;
 
   /// Có nhà đang dùng: quản trị viên chỉ ẩn được, không xóa được (BR-08).
   final bool inUse;

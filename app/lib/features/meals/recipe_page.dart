@@ -198,7 +198,7 @@ class _RecipePageState extends State<RecipePage> {
       return ActionPage(
         messenger: _messenger,
         header: PageHeader(recipe.name, trailing: _actions(recipe)),
-        action: ButtonPair(
+        action: recipe.hidden && !recipe.isShared ? PrimaryButton('Sửa công thức', icon: LucideIcons.pencil, onPressed: _busy ? null : () => _edit(recipe)) : ButtonPair(
           primaryFlex: 1.6,
           secondary: SecondaryButton('Đã nấu', icon: LucideIcons.cookingPot, onPressed: _busy ? null : () => _cook(recipe, people)),
           primary: PrimaryButton('Thêm vào kế hoạch', busy: _busy, onPressed: () => _plan(recipe, people)),
@@ -208,6 +208,10 @@ class _RecipePageState extends State<RecipePage> {
           children: [
             PeopleLine(label: 'Nấu cho', value: people, onChanged: (n) => setState(() => _servings = n)),
             if (_about(recipe) case final about?) ...[const SizedBox(height: 6), Text(about, style: AppText.small)],
+            if (recipe.hidden && !recipe.isShared) ...[
+              const SizedBox(height: 12),
+              NoteBox(icon: LucideIcons.eyeOff, text: 'Quản trị viên đã ẩn công thức này${recipe.note == null ? '' : ': ${recipe.note}'}\nBạn sửa lại rồi lưu là dùng tiếp được.'),
+            ],
             if (_store.warningOf(recipe.id) case final warning?) ...[const SizedBox(height: 12), NoteBox(icon: LucideIcons.triangleAlert, text: warning)],
             const SizedBox(height: 16),
             RecipeView(

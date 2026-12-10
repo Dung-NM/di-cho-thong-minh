@@ -38,7 +38,7 @@ function takeSendSlot(purpose, email, ip) {
   limits.sendIp.hit(ip);
 }
 
-async function issueCode(user, purpose) {
+export async function issueCode(user, purpose) {
   const code = newCode();
   const hash = await hashSecret(code);
   await tx(async () => {

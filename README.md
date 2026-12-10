@@ -90,6 +90,14 @@ npm run admin -- ten@gmail.com --bo    # bỏ
 Danh mục có sẵn và nguồn của số ngày bảo quản nằm trong `backend/src/db/migrations/003_catalog.sql`.
 30 công thức có sẵn nằm trong `007_recipe_library.sql`; quản trị viên sửa tiếp ở mục Công thức có sẵn.
 
+Cũng ở phần Quản trị của tab Gia đình:
+
+- **Duyệt nội dung**: thực phẩm riêng và công thức các nhà tự nhập, có chỉ ra chỗ đáng ngờ (chưa có cách nấu, lượng nhiều bất thường). Quản trị viên không thấy
+  nhà nào đã nhập. Công thức bị ẩn thì nhà đó vẫn thấy kèm lý do, sửa rồi lưu là dùng tiếp được.
+- **Tài khoản**: tạo, sửa, khóa, xóa. Quản trị viên không đặt mật khẩu hộ; người mới nhận mã qua email rồi tự đặt bằng Quên mật khẩu. Xóa chủ hộ thì người vào nhà
+  sớm nhất thành chủ hộ, nhà không còn ai thì bị xóa theo.
+- **Hiệu suất máy chủ**: thời gian trả lời theo từng đường dẫn và các lỗi gần đây. Số liệu giữ trong bộ nhớ, bật lại máy chủ thì đếm lại từ đầu, không kèm dữ liệu người dùng.
+
 ## Kiểm thử
 
 ```

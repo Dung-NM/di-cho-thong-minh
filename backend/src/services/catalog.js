@@ -225,6 +225,8 @@ export async function addPrivateFood(user, household, body) {
   );
   const same = await find();
   if (same) return { food: same, existed: true };
+  const hidden = await one('SELECT 1 FROM foods WHERE household_id = $1 AND hidden_at IS NOT NULL AND lower(btrim(name)) = lower($2)', [household.id, name]);
+  if (hidden) fail(409, 'food_hidden', `“${name}” đang bị quản trị viên ẩn. Bạn chọn món có sẵn hoặc đặt tên khác nhé.`, 'name');
   try {
     const { id } = await insertFood(name, category, unit, household.id, user.id);
     return { food: await one(`${FOODS} FROM foods f WHERE f.id = $1`, [id]), existed: false };

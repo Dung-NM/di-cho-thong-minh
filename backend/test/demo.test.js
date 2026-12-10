@@ -40,6 +40,10 @@ test('dữ liệu mẫu: hai người chung nhà, có đồ sắp hết hạn, d
   const kg = catalog.units.find((u) => u.name === 'kg').id;
   for (const p of periods) for (const b of p.bought) for (const a of b.amounts) assert.ok(a.unitId !== kg || a.quantity <= 30, `${a.quantity} kg`);
   assert.deepEqual([lan.home.favourites.length, minh.home.favourites.length], [2, 0]);
+  const { data: { token } } = await s.call('POST', '/auth/login', { body: { email: ACCOUNTS[0].email, password: PASSWORD } });
+  const reviews = (await s.call('GET', '/admin/reviews', { token })).data, { users } = (await s.call('GET', '/admin/users', { token })).data;
+  assert.deepEqual([reviews.counts.new, reviews.items.some((i) => i.doubts?.length === 2)], [2, true]);
+  assert.ok(users.some((u) => u.locked) && users.some((u) => !u.verified));
   assert.equal(Math.max(...lan.home.library.map((r) => r.homes)), 2, 'có món phổ biến để xem');
 });
 

@@ -7,6 +7,7 @@ import '../data/eating.dart';
 import '../data/home_store.dart';
 import '../data/models.dart';
 import '../data/session.dart';
+import '../ui/avatar.dart';
 import '../ui/buttons.dart';
 import '../ui/closing.dart';
 import '../ui/form.dart';
@@ -16,6 +17,9 @@ import '../ui/panels.dart';
 import '../ui/tab_page.dart';
 import '../ui/tokens.dart';
 import 'account/sign_out.dart';
+import 'admin/accounts_page.dart';
+import 'admin/health_page.dart';
+import 'admin/reviews_page.dart';
 import 'catalog/catalog_page.dart';
 import 'eating/eating_page.dart';
 import 'meals/recipe_admin.dart';
@@ -91,7 +95,7 @@ class FamilyTab extends StatelessWidget {
                 children: [
                   for (final (i, m) in h.members.indexed)
                     ListRow(
-                      leading: _Avatar(m.name, AppColors.avatars[i % AppColors.avatars.length]),
+                      leading: Avatar(m.name, AppColors.avatars[i % AppColors.avatars.length]),
                       title: m.name,
                       subtitle: m.email,
                       detail: catalog == null || _eater(m.id)?.summary(catalog) == null ? null : Text(_eater(m.id)!.summary(catalog)!, style: AppText.small.copyWith(color: AppColors.ink)),
@@ -161,6 +165,9 @@ class FamilyTab extends StatelessWidget {
                     for (final (icon, title, page) in [
                       (LucideIcons.tags, 'Danh mục thực phẩm', () => CatalogPage(api: session.api)),
                       (LucideIcons.bookOpen, 'Công thức có sẵn', () => SharedRecipesPage(api: session.api, store: store)),
+                      (LucideIcons.listChecks, 'Duyệt nội dung', () => ReviewsPage(api: session.api, store: store)),
+                      (LucideIcons.userCog, 'Tài khoản', () => AccountsPage(session: session)),
+                      (LucideIcons.gauge, 'Hiệu suất máy chủ', () => HealthPage(api: session.api)),
                     ])
                       ListRow(leading: _RowIcon(icon), title: title, showChevron: true, onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => page()))),
                   ],
@@ -260,22 +267,6 @@ class _WarnDaysFormState extends State<_WarnDaysForm> with FormSubmit {
       const SizedBox(height: 16),
       PrimaryButton('Lưu', busy: busy, onPressed: _save),
     ],
-  );
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar(this.name, this.color);
-
-  final String name;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: CircleAvatar(
-      radius: 20,
-      backgroundColor: color,
-      child: Text(name.characters.first.toUpperCase(), textScaler: TextScaler.noScaling, style: AppText.section.copyWith(fontSize: 16)),
-    ),
   );
 }
 

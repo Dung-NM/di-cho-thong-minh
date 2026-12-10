@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'admin_test.dart' show adminDesk, openAdmin;
 import 'meal_server.dart';
 import 'shop_server.dart';
 import 'stats_test.dart' show statsJson;
@@ -285,6 +286,30 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chia việc mua'));
     await shot(tester, 'chia_viec');
+  });
+
+  testWidgets('ảnh quản trị', (tester) async {
+    usePhone(tester);
+    final server = adminDesk();
+    await openAdmin(tester, server, 'Tài khoản');
+    await shot(tester, 'tai_khoan');
+    await tapVisible(tester, find.text('Bình'));
+    await shot(tester, 'sua_tai_khoan');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+    }
+    await tapVisible(tester, find.text('Duyệt nội dung'));
+    await shot(tester, 'duyet_noi_dung');
+    await tapVisible(tester, find.text('Bò kho gừng'));
+    await shot(tester, 'duyet_cong_thuc');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+    }
+    await shot(tester, 'gia_dinh_quan_tri');
+    await tapVisible(tester, find.text('Hiệu suất máy chủ'));
+    await shot(tester, 'hieu_suat');
   });
 
   testWidgets('ảnh thống kê', (tester) async {

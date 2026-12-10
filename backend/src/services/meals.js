@@ -28,9 +28,9 @@ const RECIPES = `SELECT r.id, r.name, r.servings, r.steps, r.version, r.kind,
 /** Bao nhiêu nhà xếp món này vào kế hoạch: chỉ là một con số, không cho biết nhà nào. */
 const HOMES = '(SELECT count(DISTINCT m.household_id) FROM meal_plans m WHERE m.recipe_id = r.id) AS homes';
 
-/** Công thức nhà mình tự ghi. */
+/** Công thức nhà mình tự ghi. Cái bị quản trị viên ẩn vẫn gửi kèm lý do để nhà sửa lại. */
 export const allRecipes = (household) =>
-  query(`${RECIPES} FROM recipes r WHERE r.household_id = $1 AND r.deleted_at IS NULL ORDER BY r.id`, [household.id]);
+  query(`${RECIPES}, r.hidden_at IS NOT NULL AS hidden, r.review_note AS note FROM recipes r WHERE r.household_id = $1 AND r.deleted_at IS NULL ORDER BY r.id`, [household.id]);
 
 /** Công thức có sẵn. Cái đang ẩn mà nhà này đã xếp vào kế hoạch thì vẫn gửi kèm, có đánh dấu `hidden`. */
 export const library = (household) =>
@@ -117,6 +117,7 @@ export async function usableRecipe(household, id) {
     `SELECT * FROM recipes WHERE id = $1 AND deleted_at IS NULL AND (household_id = $2 OR (household_id IS NULL AND hidden_at IS NULL)) FOR SHARE`,
     [readId(id), household.id],
   );
+  if (recipe?.hidden_at) fail(409, 'recipe_hidden', 'Công thức này đang bị quản trị viên ẩn. Bạn mở công thức xem lý do rồi sửa lại nhé.');
   return recipe ?? recipeGone();
 }
 
@@ -150,7 +151,8 @@ async function saveRecipe(household, lock, body, onDuplicate) {
       if (JSON.stringify(saved) === JSON.stringify(r)) return; // gửi lại lần đã lưu
       fail(409, 'changed', 'Công thức này vừa được sửa ở máy khác');
     }
-    await query('UPDATE recipes SET name = $2, servings = $3, steps = $4, kind = $5, version = version + 1 WHERE id = $1', [old.id, r.name, r.servings, r.steps, r.kind]);
+    // Công thức của nhà sửa xong thì hiện lại và chờ duyệt lần nữa.
+    await query(`UPDATE recipes SET name = $2, servings = $3, steps = $4, kind = $5, version = version + 1${old.household_id === null ? '' : ", review = 'new', review_note = NULL, hidden_at = NULL"} WHERE id = $1`, [old.id, r.name, r.servings, r.steps, r.kind]);
     await writeIngredients(old.id, r.ingredients);
   }, onDuplicate);
 }

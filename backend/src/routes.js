@@ -6,15 +6,18 @@ import { changed, changedForAll, revOf, waitForChange } from './services/changes
 import * as cooking from './services/cooking.js';
 import * as eating from './services/eating.js';
 import * as fridge from './services/fridge.js';
+import { health } from './services/health.js';
 import * as households from './services/households.js';
 import * as ideas from './services/ideas.js';
 import * as leftovers from './services/leftovers.js';
 import * as meals from './services/meals.js';
 import * as plan from './services/plan.js';
 import * as reminders from './services/reminders.js';
+import * as reviews from './services/reviews.js';
 import * as shopping from './services/shopping.js';
 import * as stats from './services/stats.js';
 import * as suggest from './services/suggest.js';
+import * as users from './services/users.js';
 
 /** App hỏi lại sau mỗi lần hết giờ. Ngắn hơn giới hạn 30 giây của nhiều nơi đặt máy chủ. */
 const LONG_POLL = 25_000;
@@ -231,6 +234,20 @@ export function routes() {
     if (req.method !== 'GET') res.on('finish', () => res.statusCode < 400 && changedForAll());
     next();
   });
+  r.get('/admin/health', async (_req, res) => send(res, await health()));
+  r.get('/admin/reviews', async (req, res) => send(res, await reviews.list(req.query)));
+  r.put('/admin/reviews/:type/:id', async (req, res) => {
+    await reviews.decide(req.params, req.body);
+    send(res, {});
+  });
+  r.get('/admin/users', async (req, res) => send(res, await users.list(req.query)));
+  r.post('/admin/users', async (req, res) => send(res, { id: await users.create(req.body) }, 201));
+  for (const [method, path, change] of [['put', ':id', users.update], ['put', ':id/locked', users.setLocked], ['delete', ':id', users.remove]]) {
+    r[method](`/admin/users/${path}`, async (req, res) => {
+      await change(req.user, req.params.id, req.body);
+      send(res, {});
+    });
+  }
   const allCatalog = async (res, status) => send(res, await catalog.forAdmin(), status);
   const allShared = async (res, status) => send(res, { recipes: await meals.shared.all() }, status);
   r.get('/admin/catalog', (_req, res) => allCatalog(res));

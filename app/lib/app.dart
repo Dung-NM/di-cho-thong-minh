@@ -158,10 +158,10 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
       ..start();
     _lifecycle = AppLifecycleListener(
       onHide: _store.stopWatching,
+      onShow: _watch, // cửa sổ web hiện lại mà chưa bấm vào thì chưa có onResume
       onResume: () {
         _today.check();
         _store.refreshQuietly();
-        _watch();
         _checkReminders(); // có thể vừa bật tắt trong cài đặt của máy
       },
     );

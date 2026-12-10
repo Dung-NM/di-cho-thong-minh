@@ -251,7 +251,9 @@ class MealsTabState extends State<MealsTab> {
         : _shelf == RecipeShelf.fridge
         ? _store.suggestions[r.id]!.why(_store.fridge!.catalog)
         : ['${r.servings} người', '${r.ingredients.length} nguyên liệu', if (r.isShared && _shelf != RecipeShelf.shared) 'có sẵn'].join(' · '),
-    trailing: _store.isRisky(r.id)
+    trailing: r.hidden
+        ? const Tag('Bị ẩn')
+        : _store.isRisky(r.id)
         ? const Icon(LucideIcons.triangleAlert, size: 18, color: AppColors.warning, semanticLabel: 'Có người dị ứng')
         : _store.favourites.contains(r.id) && _shelf != RecipeShelf.favourite
         ? const Icon(Icons.favorite, size: 18, color: AppColors.danger, semanticLabel: 'Yêu thích')
