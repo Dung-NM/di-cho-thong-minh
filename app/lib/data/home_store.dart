@@ -71,6 +71,9 @@ class HomeStore extends ChangeNotifier {
   /// Máy chủ đã bật gợi ý bằng AI chưa.
   bool hasAi = false;
 
+  /// AI nào nhận dữ liệu khi hỏi gợi ý, để nói rõ cho người dùng.
+  String aiName = 'AI';
+
   /// "Minh dị ứng tôm, cua, mực." Null là cả nhà ăn được món này.
   String? warningOf(int recipeId) => clashText(_clashes[recipeId] ?? const [], eaters, fridge!.catalog);
   bool isRisky(int recipeId) => (_clashes[recipeId] ?? const []).any((c) => c.isAllergy);
@@ -177,6 +180,7 @@ class HomeStore extends ChangeNotifier {
       (_clashes[c['recipeId'] as int] ??= []).add(Clash.fromJson(c));
     }
     hasAi = j['ai'] as bool? ?? false;
+    aiName = j['aiName'] as String? ?? 'AI';
     final me = j['me'] as Json?;
     myId = me?['id'] as int?;
     isOwner = me?['isOwner'] as bool? ?? false;

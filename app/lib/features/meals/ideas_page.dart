@@ -86,7 +86,7 @@ class _IdeasPageState extends State<IdeasPage> with FormSubmit {
         busy && _store.hasAi
             ? 'AI đang chọn món, bạn chờ một lát nhé.'
             : _store.hasAi
-            ? 'App gửi cho Claude tên đồ trong tủ, điều cần tránh, ý thích và câu bạn viết. Không gửi tên hay email của ai.'
+            ? 'App gửi cho ${_store.aiName} tên đồ trong tủ, điều cần tránh, ý thích và câu bạn viết. Không gửi tên hay email của ai.'
             : 'Ưu tiên món đủ đồ và món dùng đồ sắp hết hạn.',
         style: AppText.small,
       ),
@@ -120,7 +120,11 @@ class _ResultPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         children: [
           if (!ideas.byAi && ideas.reason != 'off') ...[
-            NoteBox(icon: LucideIcons.info, text: ideas.reason == 'limit' ? 'Nhà mình đã hỏi AI nhiều lần trong một giờ qua. Đây là các món app tự xếp.' : 'AI chưa trả lời được. Đây là các món app tự xếp từ đồ trong tủ.'),
+            NoteBox(icon: LucideIcons.info, text: switch (ideas.reason) {
+              'limit' => 'Nhà mình đã hỏi AI nhiều lần trong một giờ qua. Đây là các món app tự xếp.',
+              'nomatch' => 'AI chưa nghĩ ra món đúng ý bạn, có thể vì danh mục chưa có thứ đó. Đây là các món app tự xếp từ đồ trong tủ.',
+              _ => 'AI chưa trả lời được. Đây là các món app tự xếp từ đồ trong tủ.',
+            }),
             const SizedBox(height: 14),
           ],
           Panel(children: [for (final i in ideas.list) if (i.dish != null || store.recipeOf(i.recipeId!) != null) _row(context, i)]),

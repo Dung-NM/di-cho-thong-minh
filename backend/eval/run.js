@@ -1,6 +1,7 @@
 // Đánh giá gợi ý món: npm run eval. Chạy trên cơ sở dữ liệu trong bộ nhớ, không đụng dữ liệu thật.
-// Luôn chấm cách xếp theo luật; có khóa AI thì chấm thêm AI (12 lần gọi, tốn phí theo tài khoản của bạn). Bảng và danh sách món để đọc lại nằm ở eval/results.md.
+// Luôn chấm cách xếp theo luật; có khóa AI thì chấm thêm AI (khoảng 40 lần gọi, tính vào lượt miễn phí hoặc tiền của tài khoản). Bảng và danh sách món để đọc lại nằm ở eval/results.md.
 import { writeFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { config } from '../src/config.js';
 import { closeDb, openDb } from '../src/db/index.js';
 import { addDays, today } from '../src/rules/expiry.js';
@@ -34,7 +35,7 @@ async function grade(c, useAi) {
     const text = `${recipe.name} ${names.join(' ')} ${recipe.steps} `.toLowerCase();
     return {
       name: recipe.name, isNew: Boolean(i.dish), why: i.why, missing, steps: i.dish?.steps,
-      feasible: missing.length <= MOST_MISSING, allowed: !c.never.some((w) => text.includes(w)) && !(c.gone ?? []).some((n) => names.includes(n) && !missing.includes(n)), saves: main.some((x) => soon.has(x.foodId) && x.share > 0),
+      wanted: !c.must || c.must.some((w) => ` ${text.replace(/[^\p{L}]+/gu, ' ')} `.includes(` ${w} `)), feasible: missing.length <= MOST_MISSING, allowed: !c.never.some((w) => text.includes(w)) && !(c.gone ?? []).some((n) => names.includes(n) && !missing.includes(n)), saves: main.some((x) => soon.has(x.foodId) && x.share > 0),
     };
   });
   return { dishes, soon: soon.size > 0, rejected: out.rejected, asked: out.raw?.length ?? 0, failed: useAi && !out.raw, seconds };
@@ -45,15 +46,18 @@ const count = (list, key) => list.filter((d) => d[key]).length;
 const table = [], detail = [];
 for (const useAi of ready() ? [false, true] : [false]) {
   const who = useAi ? `AI (${config.ai.model})` : 'Theo luật';
-  // Mỗi lượt ba tình huống để không chạm giới hạn số lần gọi.
-  const results = [];
-  for (let i = 0; i < CASES.length; i += 3) results.push(...(await Promise.all(CASES.slice(i, i + 3).map((c) => grade(c, useAi)))));
+  // Hỏi ít một để không chạm giới hạn số lần gọi; bậc miễn phí của Gemini cho 15 lần mỗi phút nên hỏi từng tình huống, cách nhau 12 giây.
+  const slow = useAi && config.ai.provider === 'gemini', results = [], group = slow ? 1 : 3;
+  for (let i = 0; i < CASES.length; i += group) {
+    if (slow && i) await sleep(12_000);
+    results.push(...(await Promise.all(CASES.slice(i, i + group).map((c) => grade(c, useAi)))));
+  }
   const all = results.flatMap((r) => r.dishes), withSoon = results.filter((r) => r.soon).flatMap((r) => r.dishes);
   const rejected = results.flatMap((r) => r.rejected), asked = results.reduce((n, r) => n + r.asked, 0);
-  table.push(`| ${who} | ${all.length} | ${percent(count(all, 'feasible'), all.length)} | ${percent(count(all, 'allowed'), all.length)} | ${percent(count(withSoon, 'saves'), withSoon.length)} | ${useAi ? `${rejected.length}/${asked}` : '–'} | ${useAi ? `${(results.reduce((n, r) => n + r.seconds, 0) / results.length).toFixed(1)} giây` : '–'} |`);
+  table.push(`| ${who} | ${all.length} | ${percent(count(all, 'feasible'), all.length)} | ${percent(count(all, 'allowed'), all.length)} | ${percent(count(withSoon, 'saves'), withSoon.length)} | ${useAi ? `${rejected.length}/${asked}` : '–'} | ${useAi ? `${(results.reduce((n, r) => n + r.seconds, 0) / results.length).toFixed(1)} giây` : '–'} | ${useAi ? `${results.filter((r) => count(r.dishes, 'isNew') >= 2).length}/${results.length}` : '–'} | ${percent(count(results.filter((_, i) => CASES[i].must).flatMap((r) => r.dishes), 'wanted'), results.filter((_, i) => CASES[i].must).flatMap((r) => r.dishes).length)} |`);
   detail.push(`## ${who}`, '', ...CASES.flatMap((c, i) => [
     `### ${c.name}`, '', ...(results[i].failed ? ['AI không trả lời được.'] : []),
-    ...results[i].dishes.map((d) => `- **${d.name}**${d.isNew ? ' (món mới)' : ''}${d.feasible ? '' : ' ✗ thiếu nhiều đồ'}${d.allowed ? '' : ' ✗ CÓ THỨ PHẢI TRÁNH'}${d.saves ? ' ✓ dùng đồ sắp hết hạn' : ''}${d.missing.length ? `. Mua thêm: ${d.missing.join(', ')}` : ''}${d.why ? `. ${d.why}` : ''}`),
+    ...results[i].dishes.map((d) => `- **${d.name}**${d.isNew ? ' (món mới)' : ''}${d.wanted ? '' : ' ✗ không đúng ý'}${d.feasible ? '' : ' ✗ thiếu nhiều đồ'}${d.allowed ? '' : ' ✗ CÓ THỨ PHẢI TRÁNH'}${d.saves ? ' ✓ dùng đồ sắp hết hạn' : ''}${d.missing.length ? `. Mua thêm: ${d.missing.join(', ')}` : ''}${d.why ? `. ${d.why}` : ''}`),
     ...results[i].rejected.map((r) => `- ~~${r.name}~~: bị loại vì ${r.reason}`), '',
   ]));
 }
@@ -61,7 +65,7 @@ for (const useAi of ready() ? [false, true] : [false]) {
 const report = [
   '# Đánh giá gợi ý món', '',
   `${CASES.length} tình huống trong \`cases.js\`. Khả thi: phải mua thêm nhiều nhất ${MOST_MISSING} món, không kể gia vị. Đúng ràng buộc: không có chữ nào trong danh sách cấm ghi tay của tình huống, và không coi đồ quá hạn là còn dùng được. Giảm lãng phí: dùng ít nhất một món còn tối đa ${WARN_DAYS} ngày.`, '',
-  '| Cách gợi ý | Số món | Khả thi | Đúng ràng buộc | Giảm lãng phí | Bị bước kiểm tra loại | Chờ trung bình |', '| --- | --- | --- | --- | --- | --- | --- |', ...table, '',
+  '| Cách gợi ý | Số món | Khả thi | Đúng ràng buộc | Giảm lãng phí | Bị bước kiểm tra loại | Chờ trung bình | Tình huống có đủ 2 món mới | Đúng ý (tình huống có chữ bắt buộc) |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- |', ...table, '',
   ...(ready() ? [] : ['Chưa có khóa AI nên mới chấm cách xếp theo luật.', '']), ...detail,
 ].join('\n');
 await writeFile(new URL('results.md', import.meta.url), report);

@@ -19,7 +19,7 @@ export function kitchenOf({ units, categories, foods }) {
   const needs = new Map(categories.map((c) => [c.id, c.needsExpiry]));
   return {
     units: new Map(units.map((u) => [u.id, u])),
-    foods: new Map(foods.map((f) => [f.id, { ...f, spice: !(f.own?.needsExpiry ?? needs.get(f.categoryId)) }])),
+    foods: new Map(foods.map((f) => [f.id, { ...f, spice: !needs.get(f.categoryId) || f.own?.needsExpiry === false }])),
   };
 }
 

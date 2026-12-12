@@ -93,7 +93,7 @@ class _EatingPageState extends State<EatingPage> with FormSubmit {
         LabeledField(
           label: 'Ý thích',
           hint: 'Ví dụ: ăn nhạt, thích món kho, ít dầu mỡ',
-          helper: widget.store.hasAi ? 'Gửi cho Claude khi bạn nhờ gợi ý món, không kèm tên bạn.' : null,
+          helper: widget.store.hasAi ? 'Gửi cho ${widget.store.aiName} khi bạn nhờ gợi ý món, không kèm tên bạn.' : null,
           controller: _taste,
           error: errors['taste'],
           minLines: 2,

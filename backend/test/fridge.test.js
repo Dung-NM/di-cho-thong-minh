@@ -189,11 +189,11 @@ test('quá lâu thì không hoàn tác được nữa; lý do phải là đã d�
 
 test('NFR-02: nhà B không xem, sửa, lấy ra hay hoàn tác được đồ của nhà A', async () => {
   const { catalog } = await fridge(lan);
-  const mine = ok(await as(lan)('POST', '/household/foods', { name: 'Rau dền', categoryId: byName(catalog.categories, 'Rau củ').id, unitId: byName(catalog.units, 'bó').id }), 201).food;
+  const mine = ok(await as(lan)('POST', '/household/foods', { name: 'Rau đay', categoryId: byName(catalog.categories, 'Rau củ').id, unitId: byName(catalog.units, 'bó').id }), 201).food;
   const line = { foodId: mine.id, quantity: 1, unitId: mine.unitId, location: 'cool' };
   const x = ok(await store(lan, [line]), 201).items.at(-1);
   const b = as(homeB), other = await fridge(homeB);
-  assert.deepEqual([other.items.length, other.usual.length, byName(other.catalog.foods, 'Rau dền')], [0, 0, undefined]);
+  assert.deepEqual([other.items.length, other.usual.length, byName(other.catalog.foods, 'Rau đay')], [0, 0, undefined]);
   expectError(await b('PUT', `${F}/${x.id}`, x), 404, 'item_gone');
   expectError(await b('POST', `${F}/${x.id}/out`, { reason: 'used', version: x.version }), 404, 'item_gone');
   expectError(await store(homeB, [line]), 409, 'food_gone');

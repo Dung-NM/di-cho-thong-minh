@@ -305,6 +305,7 @@ Map<String, dynamic> fridgeJson({List<Map<String, dynamic>> items = const [], Li
   'eating': eating.eaters.isEmpty ? [eaterJson(1, 'Lan'), eaterJson(2, 'Minh'), eaterJson(3, 'Hoa')] : eating.eaters,
   'conflicts': eating.conflicts,
   'ai': eating.ai,
+  'aiName': 'Gemini (Google)',
   'me': {'id': 1, 'isOwner': isOwner},
   'rev': rev,
 };

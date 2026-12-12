@@ -13,6 +13,8 @@ class FoodArt extends StatelessWidget {
     'thitbo', 'bachi', 'suon', 'ga', 'tom', 'caloc', 'trung', 'sua', 'dauphu', //
     'raumuong', 'cachua', 'hanhtay', 'hanhla', 'khoaitay', 'carot', 'bido', 'caingot', 'toi', 'gung', 'nam',
     'chuoi', 'cam', 'tao', 'dua', 'gao', 'mi', 'pho', 'nuocmam', 'dauan', 'duong', 'muoi', 'me',
+    'ot', 'otchuong', 'catim', 'ngo', 'khoailang', 'suplo', 'duachuot', 'dauque', 'rauthom', 'xoai', 'duahau', 'chanh', 'lac', 'cotdua',
+    'canhga', 'xucxich', 'cua', 'ngheu', 'muc', 'phomai', 'bo',
     'r_canhchua', 'r_boxao', 'r_raumuong', 'r_suonram', 'r_trungchien', 'r_canhkhoai', 'r_gaham', 'r_new',
   };
   static const fallback = 'r_new';

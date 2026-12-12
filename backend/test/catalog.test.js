@@ -35,7 +35,7 @@ after(() => s.stop());
 
 test('danh mục có sẵn đủ 12 đơn vị, 7 loại, 50 món', async () => {
   const c = await catalog();
-  assert.deepEqual([c.units.length, c.categories.length, c.foods.length], [12, 7, 50]);
+  assert.deepEqual([c.units.length, c.categories.length, c.foods.length], [12, 7, 109]);
   assert.deepEqual(c.units.slice(0, 2).map((u) => [u.name, u.kind, u.factor, u.isBase]), [['g', 'mass', 1, true], ['kg', 'mass', 1000, false]]);
   const onion = byName(c.foods, 'Hành tây');
   assert.deepEqual(onion.own, { needsExpiry: true, days: { cool: 60, freezer: 300, pantry: 30 } });
@@ -168,12 +168,12 @@ test('loại và đơn vị đang ẩn: không chọn mới được, món cũ v
 
 test('BR-14: món riêng chỉ nhà mình thấy, người trong nhà dùng chung', async () => {
   const c = await seen(lan);
-  const body = { name: 'Rau dền', categoryId: c.categories[0].id, unitId: byName(c.units, 'bó').id };
+  const body = { name: 'Rau đay', categoryId: c.categories[0].id, unitId: byName(c.units, 'bó').id };
   const made = ok(await as(minh)('POST', '/household/foods', body), 201);
   assert.deepEqual([made.existed, made.food.isPrivate], [false, true]);
-  assert.ok(byName((await seen(lan)).foods, 'Rau dền'));
-  assert.equal(byName((await seen(homeB)).foods, 'Rau dền'), undefined);
-  assert.equal(byName((await catalog()).foods, 'Rau dền'), undefined, 'quản trị viên cũng không thấy');
+  assert.ok(byName((await seen(lan)).foods, 'Rau đay'));
+  assert.equal(byName((await seen(homeB)).foods, 'Rau đay'), undefined);
+  assert.equal(byName((await catalog()).foods, 'Rau đay'), undefined, 'quản trị viên cũng không thấy');
   for (const [m, p, b] of [['PUT', '', { ...body, name: 'Khác' }], ['PUT', '/hidden', { hidden: true }], ['DELETE', '']]) expectError(await ad(m, `/admin/foods/${made.food.id}${p}`, b), 404, 'not_found');
   assert.equal(ok(await as(homeB)('POST', '/household/foods', body), 201).existed, false, 'nhà khác tự thêm món cùng tên được');
 });

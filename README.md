@@ -49,18 +49,24 @@ Luật xếp hạng món theo tủ và luật xếp thực đơn nằm ở `back
 
 Dị ứng, chế độ ăn, món không ăn của từng người được dò theo tên thực phẩm, tên món và cách nấu (`backend/src/rules/diets.js`).
 
-**Hôm nay nấu gì** hỏi Claude nếu máy chủ có khóa, không thì xếp theo luật. Bật AI bằng một trong hai cách rồi chạy lại máy chủ:
+**Hôm nay nấu gì** hỏi AI nếu máy chủ có khóa, không thì xếp theo luật. Chọn một cách rồi chạy lại máy chủ:
 
-    ant auth login   # rồi ghi AI=on vào backend/.env; hoặc ghi ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+- Miễn phí, có giới hạn lượt: tạo khóa Gemini ở https://aistudio.google.com/apikey rồi ghi `GEMINI_API_KEY=...` vào `backend/.env`.
+  Ở bậc miễn phí, Google dùng nội dung gửi lên để cải thiện sản phẩm, nên chỉ hợp để demo.
+- Claude, tính tiền theo lượng dùng:
 
-Mỗi lần hỏi tốn phí theo tài khoản của bạn, tối đa 20 lần mỗi giờ cho một nhà. Máy chủ gửi đi tên và lượng đồ trong tủ, danh mục, tên
-công thức, điều cần tránh, ý thích và câu người dùng viết; không gửi tên người, tên nhà hay email. Mẫu mặc định là Claude Opus 5.6, Anthropic giữ dữ liệu
-gửi tới mẫu này 30 ngày. Khi mẫu này từ chối trả lời, máy chủ cho phép chuyển sang mẫu dự phòng của Anthropic (`fallbacks`).
+      ant auth login   # rồi ghi AI=on vào backend/.env; hoặc ghi ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+
+Có cả hai thì dùng Gemini. Mẫu mặc định là Gemini 3.5 Flash-Lite (thử ngày 28/12/2026 thì 3.8 Flash bậc miễn phí hay
+bận, chờ hơn một phút) hoặc Claude Haiku 5.5, đều ở mức suy nghĩ thấp; đổi bằng `AI_MODEL`. Mỗi nhà hỏi tối đa
+20 lần một giờ. Máy chủ gửi đi tên và lượng đồ trong tủ, danh mục, tên công thức, điều cần tránh, ý thích và câu người dùng viết; không gửi tên người,
+tên nhà hay email. Khi AI lỗi, hết lượt hoặc từ chối trả lời, app xếp món theo luật và cửa sổ máy chủ ghi lý do.
 
 Câu trả lời của AI không được dùng ngay: `backend/src/rules/ideas.js` loại món dùng thực phẩm không có trong danh mục, sai đơn vị, lượng vô lý, trái điều
-phải tránh, hay có cách nấu nhắc tới thứ không nằm trong nguyên liệu. Đánh giá chất lượng gợi ý trên 12 tình huống mẫu:
+phải tránh, hay có cách nấu nhắc tới thứ không nằm trong nguyên liệu. Món chưa có trong app còn qua một lượt hỏi riêng để soát có phải món có thật không
+(`realDishes` trong `backend/src/services/ai.js`); không soát được thì không đưa ra. Nên mỗi lần gợi ý tốn 2 đến 4 lần gọi AI. Đánh giá trên 14 tình huống mẫu:
 
-    cd backend && npm run eval   # có khóa AI thì gọi AI 12 lần; kết quả ở backend/eval/results.md
+    cd backend && npm run eval   # có khóa AI thì gọi AI khoảng 40 lần, mất vài phút; kết quả ở backend/eval/results.md
 
 Dinh dưỡng mỗi người là số ước tính từ USDA FoodData Central, bộ SR Legacy (4/2018). Mã tra cứu của từng món nằm trong `backend/src/db/migrations/010_nutrition.sql`.
 

@@ -7,7 +7,8 @@ import { resetLimits } from '../src/services/accounts.js';
 /** Máy chủ thật với cơ sở dữ liệu trong bộ nhớ; thư gửi đi được giữ lại trong `mails`. */
 export async function startServer() {
   await openDb({ databaseUrl: '', dataDir: 'memory://' });
-  config.ai.on = false; // máy đang có khóa thật thì kiểm thử cũng không được gọi AI
+  Object.assign(config.ai, { on: false, provider: 'claude', geminiKey: '' }); // máy đang có khóa thật thì kiểm thử cũng không được gọi AI
+  delete process.env.AI_MODEL;
   const mails = [];
   mailer.send = async (m) => void mails.push(m);
   const server = createApp().listen(0, '127.0.0.1');

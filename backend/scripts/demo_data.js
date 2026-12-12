@@ -20,7 +20,7 @@ const FAVOURITES = ['Thịt kho trứng', 'Canh chua cá lóc'];
 /** [món, số lượng, số ngày nữa hết hạn]; không ghi ngày thì để app tự gợi ý. */
 const FRIDGE = [
   ['Đậu phụ', 3, 0], ['Rau muống', 1, 1], ['Thịt bò thăn', 400, 2], ['Cà chua', 500, 3], ['Sữa tươi không đường', 2, 5],
-  ['Trứng gà', 10], ['Cà rốt', 3], ['Hành lá', 50], ['Hành tây', 4], ['Tỏi', 3], ['Khoai tây', 600], ['Tôm sú', 300],
+  ['Trứng gà', 10], ['Cà rốt', 3], ['Hành lá', 50], ['Hành tây', 4], ['Tỏi', 3], ['Khoai tây', 600], ['Tôm sú', 300], ['Ớt', 50],
   ['Gạo ST25', 5], ['Nước mắm', 1], ['Dầu ăn', 1], ['Đường', 1], ['Muối i-ốt', 1],
 ];
 
