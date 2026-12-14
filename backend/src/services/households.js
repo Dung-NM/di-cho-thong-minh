@@ -2,6 +2,7 @@
 import { one, query, tx } from '../db/index.js';
 import { fail } from '../lib/errors.js';
 import { readEmail, readId, readInt, readText } from '../lib/input.js';
+import { notify } from './devices.js';
 
 const MAX_PENDING = 20;
 const isUnique = (e) => e.code === '23505';
@@ -73,6 +74,9 @@ export async function invite(user, household, body) {
     if (isUnique(e)) fail(409, 'already_invited', 'Bạn đã mời email này, đang chờ chấp nhận', 'email');
     throw e;
   }
+  // Người đang ở nhà khác thì app chưa cho xem lời mời, nên không báo.
+  const invited = await one('SELECT id FROM users u WHERE lower(email) = $1 AND NOT EXISTS (SELECT 1 FROM household_members m WHERE m.user_id = u.id)', [email]);
+  if (invited) notify(invited.id, { title: `${user.name} mời bạn vào gia đình`, body: `Mở app để vào ${household.name}.`, data: { type: 'invite' } });
 }
 
 const inviteGone = () => fail(404, 'invite_gone', 'Lời mời này không còn nữa');

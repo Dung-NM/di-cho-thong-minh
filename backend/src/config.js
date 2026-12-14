@@ -23,6 +23,20 @@ export const config = {
     geminiKey: env.GEMINI_API_KEY || '',
     get model() { return env.AI_MODEL || { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5' }[this.provider]; },
   },
-  // Chỉ in mã xác minh ra cửa sổ khi chạy trên máy, không bao giờ in trên máy chủ thật.
+  // Gửi mã xác minh email. Có khóa Brevo thì dùng Brevo, không thì SMTP (ví dụ Gmail với mật khẩu ứng dụng).
+  mail: {
+    from: env.MAIL_FROM || env.SMTP_USER || '',
+    brevoKey: env.BREVO_API_KEY || '',
+    smtp: env.SMTP_HOST
+      ? { host: env.SMTP_HOST, port: Number(env.SMTP_PORT) || 587, secure: Number(env.SMTP_PORT) === 465, auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS || '' } : undefined }
+      : null,
+  },
+  // Thông báo đẩy qua Firebase. Không có khóa thì app vẫn chạy, chỉ không có thông báo đẩy.
+  push: {
+    keyFile: env.FIREBASE_KEY_FILE || '',
+    key: env.FIREBASE_KEY || '',
+    on: Boolean(env.FIREBASE_KEY_FILE || env.FIREBASE_KEY),
+  },
+  // Chưa nối hộp thư thì mã xác minh in ra cửa sổ. Chỉ in khi chạy trên máy, không bao giờ in trên máy chủ thật.
   printCodes: env.NODE_ENV !== 'production',
 };

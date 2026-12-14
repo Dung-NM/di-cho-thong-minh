@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api_client.dart';
 import '../../data/models.dart';
+import '../../data/push.dart';
+import '../../data/reminder.dart';
 import '../../data/session.dart';
 import '../../ui/buttons.dart';
 import '../../ui/form.dart';
@@ -16,9 +18,11 @@ import 'sign_out.dart';
 
 /// Đã đăng nhập nhưng chưa ở gia đình nào: nhận lời mời hoặc tạo gia đình mới.
 class JoinPage extends StatefulWidget {
-  const JoinPage({super.key, required this.session});
+  const JoinPage({super.key, required this.session, this.reminders = const NoReminders(), this.push = const NoPush()});
 
   final Session session;
+  final Reminders reminders;
+  final Push push;
 
   @override
   State<JoinPage> createState() => _JoinPageState();
@@ -30,10 +34,24 @@ class _JoinPageState extends State<JoinPage> with FormSubmit {
   /// Việc đang chờ máy chủ, để chỉ đúng nút vừa bấm quay tròn.
   String? _doing;
 
+  /// Có lời mời thì báo được, chỉ còn thiếu quyền hiện thông báo.
+  bool _canNotify = false;
+
   @override
   void initState() {
     super.initState();
     showNoticeAfterBuild(this, widget.session);
+    _checkNotify();
+  }
+
+  Future<void> _checkNotify() async {
+    final status = await widget.reminders.status();
+    if (mounted) setState(() => _canNotify = !status.allowed && status.canAsk);
+  }
+
+  Future<void> _notify() async {
+    await widget.reminders.enable();
+    await _checkNotify();
   }
 
   @override
@@ -87,6 +105,11 @@ class _JoinPageState extends State<JoinPage> with FormSubmit {
                       alignment: Alignment.centerLeft,
                       child: Transform.translate(offset: const Offset(-8, 0), child: LinkButton('Xem có lời mời chưa', onPressed: _reload)),
                     ),
+                    if (_canNotify && widget.push.isOn)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Transform.translate(offset: const Offset(-8, 0), child: LinkButton('Báo cho tôi khi có lời mời', onPressed: _notify)),
+                      ),
                     const SizedBox(height: 8),
                   ],
                   Semantics(header: true, child: Text('Hoặc tạo gia đình mới', style: AppText.section)),

@@ -39,6 +39,9 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
         </receiver>
+        <!-- Thông báo đẩy do Firebase tự hiện khi app không mở. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_reminder"/>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/brand"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

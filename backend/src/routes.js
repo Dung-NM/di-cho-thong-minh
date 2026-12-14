@@ -4,6 +4,7 @@ import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
 import { changed, changedForAll, revOf, waitForChange } from './services/changes.js';
 import * as cooking from './services/cooking.js';
+import * as devices from './services/devices.js';
 import * as eating from './services/eating.js';
 import * as fridge from './services/fridge.js';
 import { health } from './services/health.js';
@@ -64,6 +65,10 @@ export function routes() {
   r.get('/me', (req, res) => me(req, res));
   r.post('/auth/logout', async (req, res) => {
     await accounts.logout(bearer(req));
+    send(res, {});
+  });
+  r.post('/me/device', async (req, res) => {
+    await devices.register(bearer(req), req.body);
     send(res, {});
   });
   r.post('/household', async (req, res) => {

@@ -6,6 +6,7 @@ import 'package:di_cho_thong_minh/app.dart';
 import 'package:di_cho_thong_minh/data/api_client.dart';
 import 'package:di_cho_thong_minh/data/dates.dart';
 import 'package:di_cho_thong_minh/data/local_store.dart';
+import 'package:di_cho_thong_minh/data/push.dart';
 import 'package:di_cho_thong_minh/data/reminder.dart';
 import 'package:di_cho_thong_minh/data/session.dart';
 import 'package:di_cho_thong_minh/data/token_store.dart';
@@ -132,9 +133,9 @@ Future<void> settleImages(WidgetTester tester) async {
 }
 
 /// Mở app; mặc định là đã đăng nhập và đã ở trong một gia đình.
-Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store, LocalStore? local, Reminders reminders = const NoReminders(), DateTime Function()? now}) async {
+Future<Session> openApp(WidgetTester tester, {FakeServer? server, bool signedIn = true, TokenStore? store, LocalStore? local, Reminders reminders = const NoReminders(), Push push = const NoPush(), DateTime Function()? now}) async {
   final session = Session((server ?? FakeServer()).api, store ?? MemoryTokenStore(signedIn ? 'the' : null), local ?? MemoryLocalStore());
-  await tester.pumpWidget(DiChoApp(session: session, reminders: reminders, now: now ?? () => kToday));
+  await tester.pumpWidget(DiChoApp(session: session, reminders: reminders, push: push, now: now ?? () => kToday));
   await tester.pump();
   await tester.pump();
   await tester.pump();
@@ -179,6 +180,44 @@ class FakeReminders implements Reminders {
     final was = fromNotification;
     fromNotification = false;
     return was;
+  }
+}
+
+/// Firebase giả.
+class FakePush implements Push {
+  FakePush({int? tapped}) : _listId = tapped;
+
+  int? _listId;
+  final calls = <String>[];
+  final _opened = ValueNotifier(0);
+  final _received = StreamController<String>.broadcast();
+
+  void tap(int listId) {
+    _listId = listId;
+    _opened.value++;
+  }
+
+  void receive(String title) => _received.add(title);
+
+  @override
+  bool isOn = true;
+  @override
+  Stream<String> get received => _received.stream;
+  @override
+  Listenable get opened => _opened;
+  @override
+  Future<void> turnOn(Future<void> Function(String token) register) async {
+    calls.add('turnOn');
+    await register('ma-may');
+  }
+
+  @override
+  Future<void> turnOff() async => calls.add('turnOff');
+  @override
+  int? takeOpened() {
+    final id = _listId;
+    _listId = null;
+    return id;
   }
 }
 

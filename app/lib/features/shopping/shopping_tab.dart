@@ -49,6 +49,9 @@ class ShoppingTabState extends State<ShoppingTab> {
   /// Mở danh sách nháp vừa lưu từ kế hoạch.
   void openSaved(int id) => _open(id, notice: 'Đã lưu danh sách nháp').ignore();
 
+  /// Mở danh sách có món vừa được giao.
+  void openAssigned(int id) => _open(id).ignore();
+
   Future<void> _open(int id, {bool adding = false, String? notice}) async {
     if (!adding && notice == null) _store.refreshQuietly().ignore(); // người khác có thể vừa đánh dấu
     final done = await Navigator.of(context).push<ListClosed>(MaterialPageRoute(builder: (_) => ListPage(store: _store, listId: id, today: widget.today, adding: adding, notice: notice)));

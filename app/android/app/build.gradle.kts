@@ -47,6 +47,13 @@ flutter {
     source = "../.."
 }
 
+// Thông báo đẩy. Chưa có tệp cấu hình thì vẫn đóng gói được, app chạy không có thông báo đẩy.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("Chưa có android/app/google-services.json: bản này không có thông báo đẩy")
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
 }

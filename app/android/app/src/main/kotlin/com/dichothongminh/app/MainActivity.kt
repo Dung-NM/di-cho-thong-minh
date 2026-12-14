@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
         // Mở lại từ danh sách app gần đây thì Android đưa lại đúng lệnh cũ: không tính là vừa bấm thông báo.
         opened = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && intent.action == Reminders.ACTION_OPEN
         super.onCreate(savedInstanceState)
+        reminders.createFamilyChannel()
         // Gõ bằng bàn phím rời thì Android tô viền quanh cả màn hình, vì nó coi app là một ô đang chọn.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             findViewById<View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false

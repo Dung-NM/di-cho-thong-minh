@@ -32,8 +32,38 @@ flutter run          # máy ảo tự gọi tới máy chủ qua 10.0.2.2
 
 Chạy trên điện thoại thật cắm cáp: `adb reverse tcp:3000 tcp:3000` rồi `flutter run --dart-define=API_URL=http://127.0.0.1:3000`.
 
-Chưa nối hộp thư: mã xác minh email và mã đặt lại mật khẩu in ở cửa sổ máy chủ. Đặt `NODE_ENV=production` thì
-không in mã nữa; trước khi đưa lên mạng phải nối hộp thư ở `backend/src/lib/mailer.js`.
+## Gửi mã xác minh qua email
+
+Chưa nối hộp thư thì mã xác minh email và mã đặt lại mật khẩu in ở cửa sổ máy chủ (đặt `NODE_ENV=production` thì không in nữa).
+Muốn gửi thật thì ghi vào `backend/.env` một trong hai cách, rồi chạy lại máy chủ:
+
+- **Gmail**: bật xác minh 2 bước, tạo mật khẩu ứng dụng ở https://myaccount.google.com/apppasswords, rồi ghi
+  `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=địa chỉ Gmail`, `SMTP_PASS=mật khẩu ứng dụng`.
+- **Brevo**, khi nơi đặt máy chủ chặn cổng gửi thư: `BREVO_API_KEY=xkeysib-...` và `MAIL_FROM=` địa chỉ đã xác minh ở Brevo.
+
+Lúc bật, máy chủ in ra đang gửi thư bằng cách nào. Thư gửi lỗi thì lý do nằm ở cửa sổ máy chủ.
+
+## Thông báo đẩy
+
+Người được giao món cần mua, hay được mời vào gia đình, nhận thông báo ngay cả khi app đang tắt. Đi qua Firebase Cloud Messaging nên cần tạo dự án một lần:
+
+1. Vào https://console.firebase.google.com, tạo dự án, thêm app Android với tên gói `com.dichothongminh.app`.
+2. Tải `google-services.json`, để vào `app/android/app/`, rồi đóng gói lại APK.
+3. Project settings, mục Service accounts, bấm Generate new private key. Để tệp này **ngoài** thư mục dự án và ghi đường dẫn vào `FIREBASE_KEY_FILE` trong `backend/.env`.
+
+Hai tệp phải từ cùng một dự án Firebase. Thiếu tệp nào thì app và máy chủ vẫn chạy, chỉ không có thông báo đẩy.
+Mã của điện thoại gắn với phiên đăng nhập (`backend/src/services/devices.js`): đăng xuất hay đổi mật khẩu là thôi nhận.
+
+## Đóng gói APK
+
+```
+cd app
+flutter build apk --release --target-platform android-arm64 --dart-define=API_URL=https://dia-chi-may-chu
+```
+
+Tệp nằm ở `app/build/app/outputs/flutter-apk/app-release.apk`, chép sang điện thoại rồi cài. `API_URL` được ghi cứng vào APK; không ghi thì app chỉ chạy được trên máy ảo.
+Muốn thử trong nhà, điện thoại và máy tính cùng Wi-Fi: đặt `HOST=0.0.0.0` trong `backend/.env`, dùng `API_URL=http://` địa chỉ IP của máy tính `:3000`, và cho Node qua tường lửa Windows.
+APK đang ký bằng khóa thử nghiệm của máy này: cài trực tiếp được, chưa đưa lên Google Play được.
 
 ## Nhắc hết hạn
 
@@ -75,7 +105,7 @@ Dinh dưỡng mỗi người là số ước tính từ USDA FoodData Central, b
 Ai trong nhà đổi gì thì các máy khác đang mở app thấy ngay: app giữ một câu hỏi chờ ở `GET /household/changes`, máy chủ trả lời khi có thay đổi. Số đếm nằm trong
 bộ nhớ của máy chủ (`backend/src/services/changes.js`) nên chỉ chạy đúng với một tiến trình máy chủ. Muốn chạy nhiều tiến trình thì phải thay bằng LISTEN/NOTIFY của PostgreSQL.
 
-Chủ hộ giao từng món cho người mua ở menu của danh sách, mục Chia việc mua.
+Chủ hộ giao từng món cho người mua ở menu của danh sách, mục Chia việc mua. Người được giao nhận thông báo đẩy.
 
 ## Thống kê
 

@@ -4,6 +4,7 @@ import { ApiError, fail } from '../lib/errors.js';
 import { readChoice, readDate, readId, readInt, readKey, readQuantity, readText } from '../lib/input.js';
 import { daysBetween, isDate, today } from '../rules/expiry.js';
 import { convert, round3 } from '../rules/units.js';
+import { notify } from './devices.js';
 import { readExpiry, readFood, readPlace, readUnit, remember } from './fridge.js';
 import { mustOwn } from './households.js';
 import { once } from './once.js';
@@ -12,6 +13,8 @@ export const MAX_ITEMS = 200;
 const MAX_MARKS = 100;
 const MAX_SPAN = 14;
 const MAX_CLOSED = 50;
+/** Số tên món kể ra trong thông báo giao món. */
+const MAX_NAMES = 6;
 const MAX_PRICE = 1_000_000_000;
 /** App cho hoàn tác trong 10 giây; máy chủ chờ lâu hơn để mạng chậm vẫn kịp. */
 const UNDO_WINDOW = '2 minutes';
@@ -175,10 +178,27 @@ export async function assign(user, household, { id }, body) {
   if (!lines.length || lines.length > MAX_ITEMS) fail(400, 'invalid', 'Chọn ít nhất một món', 'items');
   const members = new Set((await query('SELECT user_id AS id FROM household_members WHERE household_id = $1', [household.id])).map((m) => m.id));
   if (lines.some((l) => l?.userId != null && !members.has(l.userId))) fail(409, 'member_gone', 'Có người không còn trong gia đình. Bạn xem lại rồi lưu tiếp nhé.');
-  await tx(async () => {
+  const given = new Map(); // người mới được giao → tên các món
+  const list = await tx(async () => {
     const list = await openList(household, id);
-    for (const l of lines) await query('UPDATE shopping_items SET assigned_to = $3 WHERE id = $1 AND list_id = $2 AND bought_at IS NULL', [readId(l?.itemId), list.id, l.userId ?? null]);
+    for (const l of lines) {
+      const food = await one(
+        `UPDATE shopping_items i SET assigned_to = $3 FROM foods f
+          WHERE i.id = $1 AND i.list_id = $2 AND i.bought_at IS NULL AND i.assigned_to IS DISTINCT FROM $3 AND f.id = i.food_id RETURNING f.name`,
+        [readId(l?.itemId), list.id, l.userId ?? null],
+      );
+      if (food && l.userId != null && l.userId !== user.id) given.set(l.userId, [...(given.get(l.userId) ?? []), food.name]);
+    }
+    return list;
   });
+  // Lưu xong mới báo, và không bắt chủ hộ chờ.
+  for (const [userId, names] of given) {
+    notify(userId, {
+      title: `${user.name} giao bạn mua ${names.length} món`,
+      body: `${names.slice(0, MAX_NAMES).join(', ')}${names.length > MAX_NAMES ? ` và ${names.length - MAX_NAMES} món khác` : ''} · ${list.name}`,
+      data: { type: 'assigned', householdId: String(household.id), listId: String(list.id) },
+    });
+  }
 }
 
 // ---------- Đánh dấu đã mua ----------

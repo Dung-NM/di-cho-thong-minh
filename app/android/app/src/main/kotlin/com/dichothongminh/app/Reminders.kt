@@ -18,6 +18,9 @@ class Reminders(private val context: Context) {
         const val ACTION_RING = "com.dichothongminh.app.RING"
         const val ACTION_OPEN = "com.dichothongminh.app.OPEN_EXPIRING"
         private const val CHANNEL = "expiry"
+
+        /** Kênh của thông báo đẩy; máy chủ ghi đúng tên này, xem backend/src/lib/push.js. */
+        private const val FAMILY_CHANNEL = "family"
         private const val NOTIFICATION_ID = 1
         private const val ON = "on"
         private const val DONE_DAY = "doneDay"
@@ -80,6 +83,14 @@ class Reminders(private val context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(CHANNEL, "Nhắc hết hạn", NotificationManager.IMPORTANCE_DEFAULT)
         channel.description = "Mỗi sáng một thông báo, gộp mọi món sắp hết hạn"
+        notifications.createNotificationChannel(channel)
+    }
+
+    /** Gọi khi mở app: Android phải có kênh trước khi Firebase hiện thông báo vào đó. */
+    fun createFamilyChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val channel = NotificationChannel(FAMILY_CHANNEL, "Việc trong nhà", NotificationManager.IMPORTANCE_HIGH)
+        channel.description = "Khi bạn được giao món cần mua hoặc được mời vào gia đình"
         notifications.createNotificationChannel(channel)
     }
 

@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 
 import 'app.dart';
 import 'data/api_client.dart';
+import 'data/firebase_push.dart';
 import 'data/local_store.dart';
 import 'data/phone_reminders.dart';
+import 'data/push.dart';
 import 'data/reminder.dart';
 import 'data/session.dart';
 import 'data/token_store.dart';
@@ -17,6 +19,7 @@ void main() {
     DiChoApp(
       session: Session(ApiClient(), SecureTokenStore(), deviceStore()),
       reminders: kIsWeb ? const NoReminders() : PhoneReminders(), // trang web đã đóng thì không báo được
+      push: kIsWeb ? const NoPush() : FirebasePush(),
       live: true,
     ),
   );

@@ -2,15 +2,18 @@ import { closeDb, openDb } from '../src/db/index.js';
 import { createApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { mailer } from '../src/lib/mailer.js';
+import { push } from '../src/lib/push.js';
 import { resetLimits } from '../src/services/accounts.js';
 
-/** Máy chủ thật với cơ sở dữ liệu trong bộ nhớ; thư gửi đi được giữ lại trong `mails`. */
+/** Máy chủ thật với cơ sở dữ liệu trong bộ nhớ; thư và thông báo đẩy được giữ lại trong `mails`, `pushes`. */
 export async function startServer() {
   await openDb({ databaseUrl: '', dataDir: 'memory://' });
   Object.assign(config.ai, { on: false, provider: 'claude', geminiKey: '' }); // máy đang có khóa thật thì kiểm thử cũng không được gọi AI
   delete process.env.AI_MODEL;
   const mails = [];
   mailer.send = async (m) => void mails.push(m);
+  const pushes = [];
+  push.deliver = async (tokens, message) => (pushes.push({ tokens, ...message }), []);
   const server = createApp().listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -54,5 +57,5 @@ export async function startServer() {
     server.closeAllConnections();
     await closeDb();
   };
-  return { base, call, mails, lastCode, newUser, newHousehold, joinHousehold, stop };
+  return { base, call, mails, pushes, lastCode, newUser, newHousehold, joinHousehold, stop };
 }

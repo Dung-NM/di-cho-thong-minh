@@ -132,6 +132,9 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// Mã để máy chủ đẩy thông báo tới điện thoại này.
+  Future<void> registerDevice(String token) => _api.post('/me/device', {'token': token});
+
   // ---------- Gia đình ----------
 
   Future<void> createHousehold(String name) => _change(() => _api.post('/household', {'name': name}), entered: (h) => 'Đã tạo gia đình ${h.name}');

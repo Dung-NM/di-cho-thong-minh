@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/api_client.dart';
 import 'data/dates.dart';
 import 'data/home_store.dart';
+import 'data/push.dart';
 import 'data/reminder.dart';
 import 'data/session.dart';
 import 'features/account/join_page.dart';
@@ -21,10 +25,11 @@ import 'ui/phone_frame.dart';
 import 'ui/theme.dart';
 
 class DiChoApp extends StatefulWidget {
-  const DiChoApp({super.key, required this.session, this.reminders = const NoReminders(), this.now = DateTime.now, this.live = false});
+  const DiChoApp({super.key, required this.session, this.reminders = const NoReminders(), this.push = const NoPush(), this.now = DateTime.now, this.live = false});
 
   final Session session;
   final Reminders reminders;
+  final Push push;
 
   /// Đồng hồ của máy; kiểm thử thay bằng giờ cố định.
   final DateTime Function() now;
@@ -39,13 +44,20 @@ class DiChoApp extends StatefulWidget {
 class _DiChoAppState extends State<DiChoApp> {
   final _navigator = GlobalKey<NavigatorState>();
   final _routes = RouteObserver<ModalRoute<Object?>>();
-  late final _lifecycle = AppLifecycleListener(onResume: widget.session.refreshQuietly);
+  late final _lifecycle = AppLifecycleListener(
+    onResume: () {
+      widget.session.refreshQuietly();
+      _turnPush(); // lần trước mất mạng thì mã thiết bị chưa gửi được
+    },
+  );
+  late final StreamSubscription<String> _news;
   late Stage _stage = widget.session.stage;
 
   @override
   void initState() {
     super.initState();
     _lifecycle; // bắt đầu nghe ngay
+    _news = widget.push.received.listen((_) => widget.session.refreshQuietly()); // có thể là lời mời vào nhà
     widget.session
       ..addListener(_onSession)
       ..start();
@@ -54,6 +66,7 @@ class _DiChoAppState extends State<DiChoApp> {
   @override
   void dispose() {
     widget.session.removeListener(_onSession);
+    _news.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -65,7 +78,14 @@ class _DiChoAppState extends State<DiChoApp> {
     // Chỉ nhắc khi có người đăng nhập và đang ở trong một gia đình.
     if (_stage == Stage.ready) widget.reminders.turnOn().ignore();
     if (_stage == Stage.signedOut || _stage == Stage.noHousehold) widget.reminders.turnOff().ignore();
+    _turnPush();
     _navigator.currentState?.popUntil((route) => route.isFirst);
+  }
+
+  /// Chưa vào nhà nào cũng nhận, để biết có lời mời.
+  void _turnPush() {
+    if (_stage == Stage.ready || _stage == Stage.noHousehold) widget.push.turnOn(widget.session.registerDevice).ignore();
+    if (_stage == Stage.signedOut) widget.push.turnOff().ignore();
   }
 
   @override
@@ -82,16 +102,17 @@ class _DiChoAppState extends State<DiChoApp> {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     home: AnnotatedRegion<SystemUiOverlayStyle>(
       value: kSystemBars,
-      child: _RootPage(session: widget.session, reminders: widget.reminders, routes: _routes, now: widget.now, live: widget.live),
+      child: _RootPage(session: widget.session, reminders: widget.reminders, push: widget.push, routes: _routes, now: widget.now, live: widget.live),
     ),
   );
 }
 
 class _RootPage extends StatelessWidget {
-  const _RootPage({required this.session, required this.reminders, required this.routes, required this.now, required this.live});
+  const _RootPage({required this.session, required this.reminders, required this.push, required this.routes, required this.now, required this.live});
 
   final Session session;
   final Reminders reminders;
+  final Push push;
   final RouteObserver<ModalRoute<Object?>> routes;
   final DateTime Function() now;
   final bool live;
@@ -102,18 +123,19 @@ class _RootPage extends StatelessWidget {
     builder: (context, _) => switch (session.stage) {
       Stage.starting || Stage.offline => WaitingPage(session: session),
       Stage.signedOut => LoginPage(session: session),
-      Stage.noHousehold => JoinPage(session: session),
-      Stage.ready => HomeShell(session: session, reminders: reminders, routes: routes, now: now, live: live),
+      Stage.noHousehold => JoinPage(session: session, reminders: reminders, push: push),
+      Stage.ready => HomeShell(session: session, reminders: reminders, push: push, routes: routes, now: now, live: live),
     },
   );
 }
 
 /// Bốn tab chính. Mỗi tab giữ nguyên trạng thái khi chuyển qua lại.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.session, required this.reminders, required this.routes, required this.now, required this.live});
+  const HomeShell({super.key, required this.session, required this.reminders, required this.push, required this.routes, required this.now, required this.live});
 
   final Session session;
   final Reminders reminders;
+  final Push push;
 
   /// Báo khi màn đang che bốn tab vừa đóng.
   final RouteObserver<ModalRoute<Object?>> routes;
@@ -150,6 +172,11 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   final _muted = ValueNotifier(false);
   ReminderStatus? _status;
 
+  late final StreamSubscription<String> _news;
+
+  /// Tin tới lúc một màn khác đang che bốn tab, đợi màn đó đóng mới hiện.
+  String? _waitingNews;
+
   @override
   void initState() {
     super.initState();
@@ -168,10 +195,13 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     _watch();
     widget.reminders.opened.addListener(_onReminder);
     _onReminder();
+    widget.push.opened.addListener(_onPush);
+    _news = widget.push.received.listen(_onNews);
     _checkReminders();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final notice = mounted ? widget.session.takeNotice() : null;
       if (notice != null) showToastOn(_messengers.first.currentState!, notice);
+      if (mounted) _onPush();
     });
   }
 
@@ -186,7 +216,40 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   }
 
   @override
-  void didPopNext() => _offerReminders();
+  void didPopNext() {
+    _offerReminders();
+    if (_waitingNews case final title?) _onNews(title);
+  }
+
+  // ---------- Thông báo đẩy ----------
+
+  void _onNews(String title) {
+    final free = ModalRoute.of(context)!.isCurrent;
+    _waitingNews = free ? null : title;
+    if (free) showToastOn(_messengers[_index].currentState!, title);
+    _store.refreshQuietly();
+  }
+
+  /// Bấm vào thông báo giao món: tới đúng danh sách đó.
+  Future<void> _onPush() async {
+    final id = widget.push.takeOpened();
+    if (id == null) return;
+    try {
+      // Danh sách có thể vừa được tạo. App vừa mở hay vừa quay lại cũng đang tự tải, đụng nhau thì lần tải này bị bỏ nên phải hỏi thêm lần nữa.
+      for (var i = 0; i < 2 && _store.listOf(id) == null; i++) {
+        await _store.refresh();
+      }
+    } on ApiException {
+      // mất mạng thì mở bản đang có trên máy
+    }
+    if (!mounted) return;
+    _closePages();
+    _select(0);
+    if (_store.listOf(id) != null && ModalRoute.of(context)!.isCurrent) _shopping.currentState!.openAssigned(id);
+  }
+
+  /// Đóng các màn đang che, dừng lại ở màn có thứ chưa lưu để người dùng tự quyết.
+  void _closePages() => Navigator.of(context).popUntil((route) => route.isFirst || route.popDisposition == RoutePopDisposition.doNotPop);
 
   // ---------- Nhắc hết hạn ----------
 
@@ -198,18 +261,20 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     _offerReminders();
   }
 
-  /// Mời bật thông báo một lần duy nhất, khi tủ đã có món có hạn và không có gì đang mở che bốn tab.
+  /// Mời bật thông báo một lần duy nhất, khi tủ đã có món có hạn hoặc người này được giao món, và không có gì đang mở che bốn tab.
   Future<void> _offerReminders() async {
     final status = _status;
     if (!mounted || status == null || status.allowed || !status.canAsk || status.offered) return;
-    if (!ModalRoute.of(context)!.isCurrent || !(_store.fridge?.items.any((i) => i.expiresOn != null) ?? false)) return;
+    final expiring = _store.fridge?.items.any((i) => i.expiresOn != null) ?? false;
+    final given = widget.push.isOn && _store.lists.any((l) => l.status.isOpen && l.items.any((i) => i.bought == null && i.assignedTo != null && i.assignedTo == _store.myId));
+    if (!ModalRoute.of(context)!.isCurrent || !(expiring || given)) return;
     _status = (allowed: false, canAsk: true, offered: true);
     await widget.reminders.markOffered();
     if (!mounted) return;
     final yes = await confirmSheet(
       context,
-      title: 'Nhắc khi đồ sắp hết hạn?',
-      message: 'Buổi sáng, app gộp mọi món sắp hết hạn vào một thông báo. Hôm nào không có món nào thì không báo.',
+      title: given ? 'Báo khi bạn được giao món?' : 'Nhắc khi đồ sắp hết hạn?',
+      message: '${given ? 'Có người giao món cần mua thì app báo ngay. ' : ''}Buổi sáng, app gộp mọi món sắp hết hạn vào một thông báo. Hôm nào không có món nào thì không báo.',
       confirm: 'Bật thông báo',
       cancel: 'Không cần',
     );
@@ -224,8 +289,7 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   /// Bấm vào thông báo: tới đúng các món sắp hết hạn trong tủ.
   Future<void> _onReminder() async {
     if (!await widget.reminders.takeOpened() || !mounted) return;
-    // Đóng các màn đang che, dừng lại ở màn có thứ chưa lưu để người dùng tự quyết.
-    Navigator.of(context).popUntil((route) => route.isFirst || route.popDisposition == RoutePopDisposition.doNotPop);
+    _closePages();
     _today.check(); // app có thể đang mở từ hôm trước
     _select(1);
     _fridge.currentState!.showExpiring();
@@ -235,6 +299,8 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   void dispose() {
     widget.routes.unsubscribe(this);
     widget.reminders.opened.removeListener(_onReminder);
+    widget.push.opened.removeListener(_onPush);
+    _news.cancel();
     _muted.dispose();
     _lifecycle.dispose();
     _store.dispose();
