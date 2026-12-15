@@ -9,8 +9,12 @@ import { routes } from './routes.js';
 export function createApp({ webDir = config.webDir } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  if (config.behindProxy) app.set('trust proxy', 1);
   app.use(compression()); // sóng ở chợ thường yếu
   app.use(express.json({ limit: '1mb' }));
+
+  // Nơi đặt máy chủ gọi vài giây một lần. Không hỏi cơ sở dữ liệu, để Neon còn được ngủ mà không tốn giờ miễn phí.
+  app.get('/alive', (_req, res) => res.json({ data: { status: 'ok' } }));
 
   // App gọi khi mở để biết máy chủ và cơ sở dữ liệu có sống không.
   app.get('/health', async (_req, res) => {

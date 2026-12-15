@@ -106,6 +106,8 @@ export async function openDb({ databaseUrl = config.databaseUrl, dataDir = confi
   if (driver) throw new Error('Cơ sở dữ liệu đã mở');
   driver = databaseUrl ? await openServer(databaseUrl) : await openEmbedded(dataDir);
   try {
+    // Kiểu "C" không đổi được chữ hoa có dấu, khi đó "ĐẬU PHỤ" và "Đậu phụ" thành hai món khác nhau.
+    if (!(await query("SELECT lower('ĐẬU') = 'đậu' AS ok"))[0].ok) throw new Error('Cơ sở dữ liệu này không hiểu chữ có dấu. Tạo lại với LC_CTYPE là C.UTF-8 hoặc en_US.UTF-8.');
     await migrate();
   } catch (e) {
     await closeDb();

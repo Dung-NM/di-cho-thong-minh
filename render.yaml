@@ -1,0 +1,27 @@
+# Đặt máy chủ lên Render (gói miễn phí), dữ liệu ở Neon. Cách làm: README.md, mục "Đưa máy chủ lên mạng".
+services:
+  - type: web
+    name: di-cho-thong-minh
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /alive
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: HOST
+        value: 0.0.0.0
+      # Các giá trị dưới đây nhập trên trang của Render, không bao giờ ghi vào tệp này.
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: FIREBASE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

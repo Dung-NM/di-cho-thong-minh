@@ -54,6 +54,22 @@ Người được giao món cần mua, hay được mời vào gia đình, nhậ
 Hai tệp phải từ cùng một dự án Firebase. Thiếu tệp nào thì app và máy chủ vẫn chạy, chỉ không có thông báo đẩy.
 Mã của điện thoại gắn với phiên đăng nhập (`backend/src/services/devices.js`): đăng xuất hay đổi mật khẩu là thôi nhận.
 
+## Đưa máy chủ lên mạng
+
+Render chạy phần Node, Neon giữ dữ liệu PostgreSQL; cả hai có gói miễn phí. Bảng dữ liệu tự tạo ở lần chạy đầu, không phải chép gì từ máy sang.
+
+1. **GitHub**: tạo kho (để riêng tư được) rồi đẩy mã lên. Khóa nằm trong `backend/.env`, tệp này không vào git.
+2. **Neon** (https://neon.com): tạo dự án, chọn vùng gần Việt Nam nhất có trong danh sách, chép chuỗi kết nối `postgresql://...`.
+3. **Brevo** (https://www.brevo.com): xác minh địa chỉ người gửi, tạo khóa API. Gói miễn phí của Render chặn cổng 465 và 587 nên ở đó không gửi qua Gmail được.
+4. **Render** (https://render.com): New, Blueprint, chọn kho. Render đọc `render.yaml` rồi hỏi các giá trị: `DATABASE_URL`, `BREVO_API_KEY`, `MAIL_FROM`,
+   `FIREBASE_KEY` (dán cả nội dung tệp khóa service account), `GEMINI_API_KEY`. Hai cái cuối để trống được.
+5. Mở `https://<tên>.onrender.com/health`, thấy `"status":"ok"` là cả máy chủ lẫn cơ sở dữ liệu đã chạy. Đóng gói lại APK với `API_URL` là địa chỉ này.
+
+Gói miễn phí ngủ sau 15 phút không ai dùng, lần gọi sau đó chờ khoảng một phút nên app có thể báo máy chủ trả lời quá lâu. Muốn khỏi ngủ thì dùng một dịch vụ gọi
+`/alive` mỗi 10 phút. Đừng gọi `/health`: nó hỏi cơ sở dữ liệu, làm Neon thức suốt và hết giờ miễn phí của tháng.
+
+Cấp quyền quản trị từ máy mình: đặt biến `DATABASE_URL` là chuỗi của Neon rồi chạy `npm run admin -- ten@gmail.com` như ở mục Quản trị viên.
+
 ## Đóng gói APK
 
 ```
@@ -137,7 +153,7 @@ Cũng ở phần Quản trị của tab Gia đình:
 ## Kiểm thử
 
 ```
-cd backend && npm test
+cd backend && npm test                                # đặt TEST_DATABASE_URL thì kiểm trên PostgreSQL thật, trong cơ sở dữ liệu tạo riêng
 cd app && flutter analyze && flutter test
 cd app/android && ./gradlew :app:testDebugUnitTest     # giờ nhắc; cần JAVA_HOME, dùng được bản kèm Android Studio
 ```

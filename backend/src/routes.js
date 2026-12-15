@@ -1,4 +1,5 @@
 import express from 'express';
+import { config } from './config.js';
 import { fail } from './lib/errors.js';
 import * as accounts from './services/accounts.js';
 import * as catalog from './services/catalog.js';
@@ -25,6 +26,9 @@ const LONG_POLL = 25_000;
 
 /** Những lời gọi POST chỉ để hỏi, không đổi dữ liệu của nhà. */
 const ASKS = ['/reminder', '/ideas', '/menu', '/plan/needs'];
+
+/** Địa chỉ của người dùng, để giới hạn số lần thử. Sau proxy thì req.ip có thể là của Cloudflare, ai cũng như ai; Cloudflare luôn ghi đè tiêu đề này nên không giả được. */
+const ipOf = (req) => (config.behindProxy && req.get('cf-connecting-ip')) || req.ip;
 
 const bearer = (req) => /^Bearer (\S+)$/.exec(req.get('authorization') ?? '')?.[1];
 
@@ -53,10 +57,10 @@ export function routes() {
   const r = express.Router();
   const send = (res, data, status = 200) => res.status(status).json({ data });
 
-  r.post('/auth/register', async (req, res) => send(res, await accounts.register(req.body, req.ip), 201));
+  r.post('/auth/register', async (req, res) => send(res, await accounts.register(req.body, ipOf(req)), 201));
   r.post('/auth/verify', async (req, res) => send(res, await accounts.verifyEmail(req.body)));
-  r.post('/auth/resend', async (req, res) => send(res, await accounts.resendCode(req.body, req.ip)));
-  r.post('/auth/login', async (req, res) => send(res, await accounts.login(req.body, req.ip)));
+  r.post('/auth/resend', async (req, res) => send(res, await accounts.resendCode(req.body, ipOf(req))));
+  r.post('/auth/login', async (req, res) => send(res, await accounts.login(req.body, ipOf(req))));
   r.post('/auth/reset', async (req, res) => send(res, await accounts.resetPassword(req.body)));
 
   r.use(gate(signedIn));

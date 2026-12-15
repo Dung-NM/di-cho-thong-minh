@@ -1,3 +1,4 @@
+import pg from 'pg';
 import { closeDb, openDb } from '../src/db/index.js';
 import { createApp } from '../src/app.js';
 import { config } from '../src/config.js';
@@ -5,9 +6,25 @@ import { mailer } from '../src/lib/mailer.js';
 import { push } from '../src/lib/push.js';
 import { resetLimits } from '../src/services/accounts.js';
 
+/** Có TEST_DATABASE_URL thì kiểm trên PostgreSQL thật, mỗi tệp một cơ sở dữ liệu mới tạo rồi xóa; không bao giờ đụng cơ sở dữ liệu ghi trong địa chỉ. */
+async function newDatabase() {
+  const server = process.env.TEST_DATABASE_URL;
+  if (!server) return { databaseUrl: '', drop: async () => {} };
+  const name = `kiem_thu_${process.pid}_${Date.now()}`, url = new URL(server);
+  const run = async (sql) => {
+    const client = new pg.Client({ connectionString: server });
+    await client.connect();
+    await client.query(sql).finally(() => client.end());
+  };
+  await run(`CREATE DATABASE ${name}`);
+  url.pathname = `/${name}`;
+  return { databaseUrl: url.href, drop: () => run(`DROP DATABASE ${name} WITH (FORCE)`) };
+}
+
 /** Máy chủ thật với cơ sở dữ liệu trong bộ nhớ; thư và thông báo đẩy được giữ lại trong `mails`, `pushes`. */
 export async function startServer() {
-  await openDb({ databaseUrl: '', dataDir: 'memory://' });
+  const { databaseUrl, drop } = await newDatabase();
+  await openDb({ databaseUrl, dataDir: 'memory://' });
   Object.assign(config.ai, { on: false, provider: 'claude', geminiKey: '' }); // máy đang có khóa thật thì kiểm thử cũng không được gọi AI
   delete process.env.AI_MODEL;
   const mails = [];
@@ -56,6 +73,7 @@ export async function startServer() {
     server.close();
     server.closeAllConnections();
     await closeDb();
+    await drop();
   };
   return { base, call, mails, pushes, lastCode, newUser, newHousehold, joinHousehold, stop };
 }

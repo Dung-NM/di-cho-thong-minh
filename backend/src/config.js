@@ -9,7 +9,10 @@ export const config = {
   // Máy ảo Android gọi vào 127.0.0.1 của máy tính qua địa chỉ 10.0.2.2.
   host: env.HOST || '127.0.0.1',
   port: Number(env.PORT) || 3000,
-  databaseUrl: env.DATABASE_URL || '',
+  // require và verify-full hiện như nhau; ghi rõ để bản pg sau không tự bỏ bước kiểm chứng chỉ.
+  databaseUrl: (env.DATABASE_URL || '').trim().replace('sslmode=require', 'sslmode=verify-full'),
+  // Render tự đặt biến RENDER. Máy chủ ở đó đứng sau proxy của Cloudflare và của Render.
+  behindProxy: env.RENDER === 'true',
   // "memory://" dùng cho kiểm thử: dữ liệu mất khi tắt.
   dataDir: env.DATA_DIR || path.join(root, 'data', 'pgdata'),
   // Bản web của app (flutter build web). Chưa đóng gói thì máy chủ chỉ phục vụ app Android.
