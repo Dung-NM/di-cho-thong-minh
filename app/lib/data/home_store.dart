@@ -144,18 +144,26 @@ class HomeStore extends ChangeNotifier {
 
   Future<void> refreshQuietly() => refresh().onError<ApiException>((_, _) {});
 
-  Future<void> _load() async {
+  /// Lượt tải mới nhất.
+  Future<void>? _newest;
+
+  Future<void> _load() => _newest = _ask();
+
+  Future<void> _ask() async {
     final (epoch, turn) = (_epoch, ++_reads);
     // Có thay đổi gửi đi trong lúc chờ thì câu trả lời này có thể đã cũ.
     bool outdated() => _closed || epoch != _epoch || turn != _reads;
     try {
       final data = await _api.get('/household/data');
-      if (!outdated()) _receive(data);
+      if (!outdated()) return _receive(data);
     } on ApiException catch (e) {
-      if (outdated()) return;
-      _failed(e);
-      rethrow;
+      if (!outdated()) {
+        _failed(e);
+        rethrow;
+      }
     }
+    // Bị lượt sau thay thì chờ lượt đó, để ai gọi xong cũng có dữ liệu mới nhất.
+    if (!_closed && turn != _reads) await _newest;
   }
 
   void _receive(Object? data) {

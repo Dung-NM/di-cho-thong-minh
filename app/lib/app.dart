@@ -51,11 +51,12 @@ class _DiChoAppState extends State<DiChoApp> {
     },
   );
   late final StreamSubscription<String> _news;
-  late Stage _stage = widget.session.stage;
+  late Stage _stage;
 
   @override
   void initState() {
     super.initState();
+    _stage = widget.session.stage; // lấy ngay lúc này: mở bằng dữ liệu trên máy thì lần báo đầu tiên đã là màn chính
     _lifecycle; // bắt đầu nghe ngay
     _news = widget.push.received.listen((_) => widget.session.refreshQuietly()); // có thể là lời mời vào nhà
     widget.session
@@ -235,7 +236,7 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
     final id = widget.push.takeOpened();
     if (id == null) return;
     try {
-      // Danh sách có thể vừa được tạo. App vừa mở hay vừa quay lại cũng đang tự tải, đụng nhau thì lần tải này bị bỏ nên phải hỏi thêm lần nữa.
+      // Danh sách có thể vừa được tạo. Lần tải bị bỏ vì đúng lúc có thay đổi đang gửi đi thì hỏi thêm lần nữa.
       for (var i = 0; i < 2 && _store.listOf(id) == null; i++) {
         await _store.refresh();
       }

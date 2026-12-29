@@ -11,7 +11,7 @@ class FirebasePush implements Push {
   final _received = StreamController<String>.broadcast();
   final _opened = ValueNotifier(0);
   int? _listId;
-  String? _sent;
+  String? _sent, _openedId;
   Future<void> Function(String token)? _register;
   late final Future<bool> _ready = _start();
 
@@ -44,7 +44,10 @@ class FirebasePush implements Push {
     return true;
   }
 
+  /// Mở app bằng thông báo thì Firebase có thể báo cùng một lần bấm qua cả hai đường.
   void _open(RemoteMessage m) {
+    if (m.messageId != null && m.messageId == _openedId) return;
+    _openedId = m.messageId;
     _listId = int.tryParse('${m.data['listId']}');
     _opened.value++;
   }

@@ -185,9 +185,10 @@ class FakeReminders implements Reminders {
 
 /// Firebase giả.
 class FakePush implements Push {
-  FakePush({int? tapped}) : _listId = tapped;
+  /// [tapped]: app đang tắt, được mở bằng cách bấm thông báo. Như Firebase, bật rồi mới biết.
+  FakePush({this._tapped});
 
-  int? _listId;
+  int? _tapped, _listId;
   final calls = <String>[];
   final _opened = ValueNotifier(0);
   final _received = StreamController<String>.broadcast();
@@ -208,6 +209,10 @@ class FakePush implements Push {
   @override
   Future<void> turnOn(Future<void> Function(String token) register) async {
     calls.add('turnOn');
+    if (_tapped case final id?) {
+      _tapped = null;
+      tap(id);
+    }
     await register('ma-may');
   }
 

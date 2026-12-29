@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:di_cho_thong_minh/data/local_store.dart';
 import 'package:di_cho_thong_minh/features/shopping/list_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +29,22 @@ void main() {
     expect(tester.widget<ListPage>(find.byType(ListPage)).listId, 1);
   });
 
+  testWidgets('app tắt hẳn rồi mở lại bằng dữ liệu trên máy: vẫn bật nhắc hạn, gửi mã thiết bị và mở đúng danh sách', (tester) async {
+    usePhone(tester);
+    final local = MemoryLocalStore();
+    await openApp(tester, server: ShopServer(), local: local);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    expect(local.saved, contains(Saved.me));
+
+    final push = FakePush(tapped: 1), reminders = FakeReminders();
+    await openApp(tester, server: ShopServer(), local: local, push: push, reminders: reminders);
+    await tester.pumpAndSettle();
+    expect(push.calls, ['turnOn']);
+    expect(reminders.calls, ['turnOn']);
+    expect(tester.widget<ListPage>(find.byType(ListPage)).listId, 1);
+  });
+
   testWidgets('bấm lúc đang xem chỗ khác: đóng màn đó; danh sách đã xóa thì chỉ về tab Đi chợ', (tester) async {
     usePhone(tester);
     final push = FakePush();
@@ -50,6 +69,42 @@ void main() {
     for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
       tester.binding.handleAppLifecycleStateChanged(s);
     }
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListPage>(find.byType(ListPage)).listId, 2);
+  });
+
+  testWidgets('bấm thông báo lúc nhiều lượt tải chồng nhau: chờ lượt mới nhất rồi mở danh sách', (tester) async {
+    usePhone(tester);
+    final push = FakePush(), server = ShopServer();
+    await openApp(tester, server: server, push: push);
+    await tester.pumpAndSettle();
+    server.lists.add(listJson(2, 'Chợ chiều', 'draft', [shopItem(21, 10, 500, 1, to: 1)]));
+    final reply = server.on['GET /household/data']!, waiting = <Completer<void>>[];
+    server.on['GET /household/data'] = (body) async {
+      final turn = Completer<void>();
+      waiting.add(turn);
+      await turn.future;
+      return reply(body);
+    };
+    void resume() {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    push.tap(2);
+    // Cứ lượt cũ trả lời xong thì đã có lượt khác chen vào.
+    for (var i = 0; i < 3; i++) {
+      resume();
+      await tester.pump();
+      waiting[i].complete();
+      await tester.pump();
+    }
+    for (var i = 3; i < waiting.length; i++) {
+      waiting[i].complete();
+      await tester.pump();
+    }
+    server.on['GET /household/data'] = reply;
     await tester.pumpAndSettle();
     expect(tester.widget<ListPage>(find.byType(ListPage)).listId, 2);
   });
