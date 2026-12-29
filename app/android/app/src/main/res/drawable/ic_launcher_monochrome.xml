@@ -1,0 +1,11 @@
+<!-- Lucide shopping-basket, ISC. Bản một màu khi người dùng bật icon theo màu nền. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="1.9" android:scaleY="1.9" android:translateX="31.2" android:translateY="31.2">
+        <path
+            android:pathData="M15,11l-1,9M19,11l-4,-7M2,11h20M3.5,11l1.6,7.4a2,2 0,0 0,2 1.6h9.8a2,2 0,0 0,2 -1.6l1.7,-7.4M4.5,15.5h15M5,11l4,-7M9,11l1,9"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

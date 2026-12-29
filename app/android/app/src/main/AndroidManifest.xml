@@ -8,8 +8,10 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
+        <!-- Tên dưới icon: tên đầy đủ dài quá, màn hình chính cắt mất. -->
         <activity
             android:name=".MainActivity"
+            android:label="Đi chợ"
             android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
